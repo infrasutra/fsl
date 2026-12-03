@@ -3,6 +3,7 @@ package lsp
 import (
 	"strings"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/infrasutra/fsl/parser"
 )
@@ -86,6 +87,54 @@ func (d *Document) GetLine(line int) string {
 func (d *Document) clampPosition(pos Position) Position {
 	pos.Character = min(max(pos.Character, 0), len(d.GetLine(pos.Line)))
 	return pos
+}
+
+func (d *Document) fromUTF16(pos Position) Position {
+	line := d.GetLine(pos.Line)
+	units := 0
+	for i, r := range line {
+		if units >= pos.Character {
+			pos.Character = i
+			return pos
+		}
+		units += utf16.RuneLen(r)
+	}
+	pos.Character = len(line)
+	return pos
+}
+
+func (d *Document) toUTF16(pos Position) Position {
+	if pos.Character <= 0 {
+		return pos
+	}
+	line := d.GetLine(pos.Line)
+	col := min(pos.Character, len(line))
+	units := pos.Character - col
+	for _, r := range line[:col] {
+		units += utf16.RuneLen(r)
+	}
+	pos.Character = units
+	return pos
+}
+
+func (d *Document) rangeToUTF16(r Range) Range {
+	return Range{Start: d.toUTF16(r.Start), End: d.toUTF16(r.End)}
+}
+
+func (d *Document) symbolsToUTF16(symbols []DocumentSymbol) {
+	for i := range symbols {
+		symbols[i].Range = d.rangeToUTF16(symbols[i].Range)
+		symbols[i].SelectionRange = d.rangeToUTF16(symbols[i].SelectionRange)
+		d.symbolsToUTF16(symbols[i].Children)
+	}
+}
+
+func documentsByURI(docs []*Document) map[string]*Document {
+	byURI := make(map[string]*Document, len(docs))
+	for _, d := range docs {
+		byURI[d.URI] = d
+	}
+	return byURI
 }
 
 // GetWordAt returns the word at the given position

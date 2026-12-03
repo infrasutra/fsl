@@ -189,7 +189,7 @@ func (h *Handler) handleCompletion(params json.RawMessage) (interface{}, error) 
 		return &CompletionList{Items: []CompletionItem{}}, nil
 	}
 
-	return GetCompletions(doc, p.Position), nil
+	return GetCompletions(doc, doc.fromUTF16(p.Position)), nil
 }
 
 func (h *Handler) handleHover(params json.RawMessage) (interface{}, error) {
@@ -203,7 +203,7 @@ func (h *Handler) handleHover(params json.RawMessage) (interface{}, error) {
 		return nil, nil
 	}
 
-	return GetHover(doc, p.Position), nil
+	return GetHover(doc, doc.fromUTF16(p.Position)), nil
 }
 
 func (h *Handler) handleDefinition(params json.RawMessage) (interface{}, error) {
@@ -217,7 +217,11 @@ func (h *Handler) handleDefinition(params json.RawMessage) (interface{}, error) 
 		return nil, nil
 	}
 
-	return GetDefinition(doc, p.Position), nil
+	location := GetDefinition(doc, doc.fromUTF16(p.Position))
+	if location != nil {
+		location.Range = doc.rangeToUTF16(location.Range)
+	}
+	return location, nil
 }
 
 func (h *Handler) handleDocumentSymbol(params json.RawMessage) (interface{}, error) {
@@ -231,7 +235,9 @@ func (h *Handler) handleDocumentSymbol(params json.RawMessage) (interface{}, err
 		return []DocumentSymbol{}, nil
 	}
 
-	return GetDocumentSymbols(doc), nil
+	symbols := GetDocumentSymbols(doc)
+	doc.symbolsToUTF16(symbols)
+	return symbols, nil
 }
 
 func (h *Handler) handleWorkspaceSymbol(params json.RawMessage) (interface{}, error) {
@@ -245,6 +251,7 @@ func (h *Handler) handleWorkspaceSymbol(params json.RawMessage) (interface{}, er
 
 	for _, doc := range h.server.GetDocuments().All() {
 		symbols := GetDocumentSymbols(doc)
+		doc.symbolsToUTF16(symbols)
 		if collectWorkspaceSymbols(doc.URI, symbols, "", query, &results) {
 			break
 		}
@@ -307,7 +314,13 @@ func (h *Handler) handleReferences(params json.RawMessage) (interface{}, error) 
 		return []Location{}, nil
 	}
 
-	return referencesIn(doc, p.Position, p.Context.IncludeDeclaration, h.schemaDocuments(doc)), nil
+	docs := h.schemaDocuments(doc)
+	locations := referencesIn(doc, doc.fromUTF16(p.Position), p.Context.IncludeDeclaration, docs)
+	byURI := documentsByURI(docs)
+	for i, location := range locations {
+		locations[i].Range = byURI[location.URI].rangeToUTF16(location.Range)
+	}
+	return locations, nil
 }
 
 func (h *Handler) handlePrepareRename(params json.RawMessage) (interface{}, error) {
@@ -321,7 +334,11 @@ func (h *Handler) handlePrepareRename(params json.RawMessage) (interface{}, erro
 		return nil, nil
 	}
 
-	return prepareRenameIn(doc, p.Position, h.schemaDocuments(doc)), nil
+	result := prepareRenameIn(doc, doc.fromUTF16(p.Position), h.schemaDocuments(doc))
+	if result != nil {
+		result.Range = doc.rangeToUTF16(result.Range)
+	}
+	return result, nil
 }
 
 func (h *Handler) handleRename(params json.RawMessage) (interface{}, error) {
@@ -335,7 +352,18 @@ func (h *Handler) handleRename(params json.RawMessage) (interface{}, error) {
 		return nil, nil
 	}
 
-	return renameIn(doc, p.Position, p.NewName, h.schemaDocuments(doc)), nil
+	docs := h.schemaDocuments(doc)
+	edit := renameIn(doc, doc.fromUTF16(p.Position), p.NewName, docs)
+	if edit == nil {
+		return edit, nil
+	}
+	byURI := documentsByURI(docs)
+	for uri, edits := range edit.Changes {
+		for i, e := range edits {
+			edits[i].Range = byURI[uri].rangeToUTF16(e.Range)
+		}
+	}
+	return edit, nil
 }
 
 func (h *Handler) schemaDocuments(doc *Document) []*Document {
@@ -351,7 +379,11 @@ func (h *Handler) publishDiagnostics(uri string) {
 	open := h.server.GetDocuments().All()
 	for _, doc := range open {
 		if doc.URI == uri || documentDirectory(doc.URI) == documentDirectory(uri) {
-			h.server.PublishDiagnostics(doc.URI, GetDiagnostics(doc, schemaDirectoryDocuments(doc, open)))
+			diagnostics := GetDiagnostics(doc, schemaDirectoryDocuments(doc, open))
+			for i, d := range diagnostics {
+				diagnostics[i].Range = doc.rangeToUTF16(d.Range)
+			}
+			h.server.PublishDiagnostics(doc.URI, diagnostics)
 		}
 	}
 }

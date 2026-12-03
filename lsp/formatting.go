@@ -29,7 +29,7 @@ func (h *Handler) handleFormatting(params json.RawMessage) (interface{}, error) 
 	return []TextEdit{{
 		Range: Range{
 			Start: Position{Line: 0, Character: 0},
-			End:   Position{Line: len(doc.Lines) - 1, Character: len(doc.GetLine(len(doc.Lines) - 1))},
+			End:   doc.toUTF16(Position{Line: len(doc.Lines) - 1, Character: len(doc.GetLine(len(doc.Lines) - 1))}),
 		},
 		NewText: formatted,
 	}}, nil
