@@ -31,10 +31,10 @@ The LSP server provides:
 
 Examples:
   # Start with stdio transport (default, for editors)
-  fluxcms lsp --stdio
+  fsl lsp --stdio
 
   # Start with socket transport
-  fluxcms lsp --socket=:9999`,
+  fsl lsp --socket=:9999`,
 	RunE: runLSP,
 }
 

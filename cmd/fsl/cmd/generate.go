@@ -37,10 +37,10 @@ Targets:
   openapi     Generate OpenAPI or JSON Schema definitions
 
 Examples:
-  fluxcms generate typescript --schema=./schemas/ --output=./sdk/
-  fluxcms generate python --schema=./schemas/ --output=./sdk/
-  fluxcms generate go --schema=./schemas/ --output=./pkg/client
-  fluxcms generate openapi --schema=./schemas/ --output=./definitions/`,
+  fsl generate typescript --schema=./schemas/ --output=./sdk/
+  fsl generate python --schema=./schemas/ --output=./sdk/
+  fsl generate go --schema=./schemas/ --output=./pkg/client
+  fsl generate openapi --schema=./schemas/ --output=./definitions/`,
 }
 
 var generateTypescriptCmd = &cobra.Command{

@@ -22,13 +22,13 @@ var validateCmd = &cobra.Command{
 
 Examples:
   # Validate a single file
-  fluxcms validate schema.fsl
+  fsl validate schema.fsl
 
   # Validate all .fsl files in a directory
-  fluxcms validate ./schemas/
+  fsl validate ./schemas/
 
   # Output in JSON format
-  fluxcms validate schema.fsl --format=json`,
+  fsl validate schema.fsl --format=json`,
 	Args: cobra.MinimumNArgs(1),
 	RunE: runValidate,
 }

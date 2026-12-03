@@ -20,10 +20,10 @@ Existing files with the same name will be overwritten.
 
 Examples:
   # Pull schemas into the configured schema directory
-  fluxcms pull
+  fsl pull
 
   # Pull schemas into a custom directory
-  fluxcms pull --output ./downloaded-schemas`,
+  fsl pull --output ./downloaded-schemas`,
 	RunE: runPull,
 }
 

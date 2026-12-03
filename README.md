@@ -22,7 +22,9 @@
 ### Install CLI
 
 ```bash
-go install github.com/infrasutra/fsl/cmd/fluxcms@latest
+npm i -g @infrasutra/fsl
+brew install --cask infrasutra/tap/fsl
+go install github.com/infrasutra/fsl/cmd/fsl@latest
 ```
 
 Or download a pre-built binary from [Releases](https://github.com/infrasutra/fsl/releases).
@@ -51,13 +53,13 @@ type Category {
 ### Validate
 
 ```bash
-fluxcms validate schema.fsl
+fsl validate schema.fsl
 ```
 
 ### Generate TypeScript SDK
 
 ```bash
-fluxcms generate typescript --schema ./schemas --output ./sdk --target content
+fsl generate typescript --schema ./schemas --output ./sdk --target content
 ```
 
 ### Editor Integration
@@ -65,7 +67,7 @@ fluxcms generate typescript --schema ./schemas --output ./sdk --target content
 Start the LSP server (used by editor extensions):
 
 ```bash
-fluxcms lsp --stdio
+fsl lsp --stdio
 ```
 
 ## Go Library Usage
@@ -110,7 +112,7 @@ output, err := gen.Generate(compiledSchemas, sdk.GeneratorConfig{
 | `sdk/typescript` | TypeScript SDK generator |
 | `template` | Template file parser (YAML/JSON/FSL) |
 | `templates` | Built-in starter templates |
-| `cmd/fluxcms` | CLI binary |
+| `cmd/fsl` | CLI binary |
 
 ## Documentation
 

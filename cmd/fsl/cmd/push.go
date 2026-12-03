@@ -27,13 +27,13 @@ even when validation produces warnings.
 
 Examples:
   # Push all schemas to the server
-  fluxcms push
+  fsl push
 
   # Validate locally without uploading
-  fluxcms push --dry-run
+  fsl push --dry-run
 
   # Push even if schemas have warnings
-  fluxcms push --force`,
+  fsl push --force`,
 	RunE: runPush,
 }
 

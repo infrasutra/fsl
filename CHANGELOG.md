@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- npm package: `npm i -g @infrasutra/fsl`, or `npx @infrasutra/fsl`. It installs only the binary for your platform, with no install scripts.
+- Homebrew cask for macOS and Linux: `brew install --cask infrasutra/tap/fsl`.
+
+### Changed
+
+- The CLI is now `fsl` instead of `fluxcms`: the binary, `go install github.com/infrasutra/fsl/cmd/fsl@latest`, and release archives named `fsl_<version>_<os>_<arch>`. Editor setups that run `fluxcms lsp --stdio` need `fsl lsp --stdio`.
+- `fsl init` writes `.fsl.yaml`, and config lookup prefers `.fsl.yaml` and `.fsl.yml`. `.fluxcms.yaml` and `.fluxcms.yml` are still read when no `.fsl` config is present.
+
 ## [0.4.1] - 2026-12-03
 
 ### Removed

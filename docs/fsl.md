@@ -287,7 +287,7 @@ compiled, err := parser.ParseAndCompileWithOptions(pageSource, "Landing", "landi
 result := parser.ParseWithDiagnosticsAndOptions(pageSource, parser.Options{Library: library})
 ```
 
-The `fluxcms` CLI and the language server treat the types of the other `.fsl` files in the schemas directory as the library, so a page file can use sections defined in `sections.fsl`. Type names are therefore unique across the directory.
+The `fsl` CLI and the language server treat the types of the other `.fsl` files in the schemas directory as the library, so a page file can use sections defined in `sections.fsl`. Type names are therefore unique across the directory.
 
 ## Comments
 
