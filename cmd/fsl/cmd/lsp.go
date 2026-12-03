@@ -2,9 +2,11 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"os"
+	"time"
 
 	"github.com/infrasutra/fsl/lsp"
 	"github.com/spf13/cobra"
@@ -60,8 +62,13 @@ func runSocketServer(addr string) error {
 
 	for {
 		conn, err := listener.Accept()
+		if errors.Is(err, net.ErrClosed) {
+			return nil
+		}
 		if err != nil {
-			return fmt.Errorf("failed to accept connection: %w", err)
+			fmt.Fprintf(os.Stderr, "failed to accept connection: %v\n", err)
+			time.Sleep(100 * time.Millisecond)
+			continue
 		}
 
 		go func(c net.Conn) {
