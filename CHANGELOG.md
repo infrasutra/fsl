@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-03
+
+### Added
+
+- `parser.ErrFormatComments`, returned by `parser.Format` for a source that contains comments.
+
 ### Security
 
 - `fsl pull` writes only inside the output directory; a schema slug such as `../x` from the server, or a symlink in the output directory, can no longer make it write elsewhere.
