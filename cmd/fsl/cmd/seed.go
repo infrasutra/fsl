@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -142,8 +144,13 @@ func loadSeedFile(path string) ([]seedDocument, error) {
 
 func parseSeedJSON(data []byte) ([]seedDocument, error) {
 	var docs []seedDocument
-	if err := json.Unmarshal(data, &docs); err != nil {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
+	if err := dec.Decode(&docs); err != nil {
 		return nil, fmt.Errorf("failed to parse JSON seed file: %w", err)
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return nil, fmt.Errorf("failed to parse JSON seed file: unexpected data after the top-level array")
 	}
 	return docs, nil
 }

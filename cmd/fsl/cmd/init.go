@@ -1,7 +1,9 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 
@@ -16,7 +18,9 @@ var initCmd = &cobra.Command{
 This creates:
   - schemas/ directory with an example schema
   - .fsl.yaml configuration file
-  - README.md with getting started instructions`,
+  - README.md with getting started instructions
+
+Files that already exist are left unchanged.`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runInit,
 }
@@ -86,7 +90,7 @@ enum PostStatus {
 }
 `
 	examplePath := filepath.Join(schemasDir, "example.fsl")
-	if err := os.WriteFile(examplePath, []byte(exampleSchema), 0o644); err != nil {
+	if err := writeIfMissing(examplePath, exampleSchema); err != nil {
 		return fmt.Errorf("failed to create example schema: %w", err)
 	}
 
@@ -110,7 +114,7 @@ output:
     directory: "./pkg/client"
 `
 	configPath := filepath.Join(projectDir, ".fsl.yaml")
-	if err := os.WriteFile(configPath, []byte(configContent), 0o644); err != nil {
+	if err := writeIfMissing(configPath, configContent); err != nil {
 		return fmt.Errorf("failed to create config file: %w", err)
 	}
 
@@ -185,7 +189,7 @@ fsl lsp --stdio
 ` + "```" + `
 `
 	readmePath := filepath.Join(projectDir, "README.md")
-	if err := os.WriteFile(readmePath, []byte(readmeContent), 0o644); err != nil {
+	if err := writeIfMissing(readmePath, readmeContent); err != nil {
 		return fmt.Errorf("failed to create README: %w", err)
 	}
 
@@ -195,7 +199,7 @@ sdk/
 *.log
 `
 	gitignorePath := filepath.Join(projectDir, ".gitignore")
-	if err := os.WriteFile(gitignorePath, []byte(gitignoreContent), 0o644); err != nil {
+	if err := writeIfMissing(gitignorePath, gitignoreContent); err != nil {
 		return fmt.Errorf("failed to create .gitignore: %w", err)
 	}
 
@@ -214,4 +218,20 @@ sdk/
 	fmt.Println()
 
 	return nil
+}
+
+func writeIfMissing(path, content string) error {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if errors.Is(err, fs.ErrExist) {
+		fmt.Printf("\033[33m-\033[0m %s already exists, left unchanged\n", path)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if _, err := f.WriteString(content); err != nil {
+		f.Close()
+		return err
+	}
+	return f.Close()
 }

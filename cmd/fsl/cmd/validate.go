@@ -136,7 +136,13 @@ func runValidate(cmd *cobra.Command, args []string) error {
 
 	switch validateFormat {
 	case "json":
-		return outputJSON(report)
+		if err := outputJSON(report); err != nil {
+			return err
+		}
+		if report.ValidFiles < report.TotalFiles {
+			return fmt.Errorf("validation failed")
+		}
+		return nil
 	default:
 		return outputPretty(report)
 	}

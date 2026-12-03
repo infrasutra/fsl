@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -108,6 +109,32 @@ func getSchemaPath() (string, error) {
 		return config.Schemas.Directory, nil
 	}
 	return "", fmt.Errorf("no schema path specified (use --schema flag or set schemas.directory in .fsl.yaml)")
+}
+
+var generatedMigrationName = regexp.MustCompile(`^\d{14}_.*\.json$`)
+
+func resolveMigrationsDir(schemaPath string) string {
+	dir := filepath.Join(filepath.Dir(schemaPath), "migrations")
+	if info, err := os.Stat(schemaPath); err != nil || !info.IsDir() || hasGeneratedMigrations(dir) {
+		return dir
+	}
+	clean := filepath.Clean(schemaPath)
+	for _, candidate := range []string{filepath.Join(clean, "migrations"), filepath.Join(filepath.Dir(clean), "migrations")} {
+		if hasGeneratedMigrations(candidate) {
+			return candidate
+		}
+	}
+	return dir
+}
+
+func hasGeneratedMigrations(dir string) bool {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return false
+	}
+	return slices.ContainsFunc(entries, func(e os.DirEntry) bool {
+		return !e.IsDir() && generatedMigrationName.MatchString(e.Name())
+	})
 }
 
 func loadPreviousState(migrationsDir string) (map[string]*parser.CompiledSchema, error) {
@@ -223,7 +250,7 @@ func runMigrateGenerate(cmd *cobra.Command, args []string) error {
 	safeName := strings.ReplaceAll(strings.ToLower(migrateName), " ", "_")
 	filename := fmt.Sprintf("%s_%s.json", timestamp, safeName)
 
-	migrationsDir := filepath.Join(filepath.Dir(path), "migrations")
+	migrationsDir := resolveMigrationsDir(path)
 	if err := os.MkdirAll(migrationsDir, 0o755); err != nil {
 		return fmt.Errorf("failed to create migrations directory: %w", err)
 	}
@@ -286,7 +313,7 @@ func runMigratePreview(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to compile schemas: %w", err)
 	}
 
-	migrationsDir := filepath.Join(filepath.Dir(path), "migrations")
+	migrationsDir := resolveMigrationsDir(path)
 	previousState, err := loadPreviousState(migrationsDir)
 	if err != nil {
 		return fmt.Errorf("failed to load previous schema state: %w", err)
@@ -359,7 +386,7 @@ func runMigrateCheck(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to compile schemas: %w", err)
 	}
 
-	migrationsDir := filepath.Join(filepath.Dir(path), "migrations")
+	migrationsDir := resolveMigrationsDir(path)
 	previousState, err := loadPreviousState(migrationsDir)
 	if err != nil {
 		return fmt.Errorf("failed to load previous schema state: %w", err)

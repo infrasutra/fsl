@@ -1,10 +1,16 @@
 package cmd
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -288,4 +294,168 @@ func TestCLI_MigrateCheck(t *testing.T) {
 
 	out, _ := exec.Command(bin, "migrate", "check", "--schema", dir).CombinedOutput()
 	assert.NotEmpty(t, string(out))
+}
+
+func TestCLI_PullKeepsFilesInsideOutputDir(t *testing.T) {
+	bin := buildCLI(t)
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"data":[{"slug":"../escaped","content":"type A { a: String }"},{"slug":"post","content":"type Post { title: String }"}]}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	dir := t.TempDir()
+	outDir := filepath.Join(dir, "out")
+	cmd := exec.Command(bin, "pull", "--output", outDir)
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "FSL_API_URL="+srv.URL, "FSL_API_KEY=test")
+	out, err := cmd.CombinedOutput()
+
+	require.Error(t, err, "pull must fail when a schema cannot be written: %s", out)
+	assert.NoFileExists(t, filepath.Join(dir, "escaped.fsl"))
+	assert.FileExists(t, filepath.Join(outDir, "post.fsl"))
+}
+
+func TestCLI_InitKeepsExistingFiles(t *testing.T) {
+	bin := buildCLI(t)
+
+	dir := t.TempDir()
+	existing := map[string]string{
+		".fsl.yaml":  "workspace:\n  api_key: secret\n",
+		"README.md":  "# Mine\n",
+		".gitignore": ".env\n",
+	}
+	for name, content := range existing {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+	}
+
+	out, err := exec.Command(bin, "init", dir).CombinedOutput()
+	require.NoError(t, err, "init should succeed: %s", out)
+
+	for name, content := range existing {
+		got, err := os.ReadFile(filepath.Join(dir, name))
+		require.NoError(t, err)
+		assert.Equal(t, content, string(got), name)
+	}
+	assert.FileExists(t, filepath.Join(dir, "schemas", "example.fsl"))
+}
+
+func TestCLI_ValidateJSONFailsOnInvalidSchema(t *testing.T) {
+	bin := buildCLI(t)
+
+	fslFile := filepath.Join(t.TempDir(), "bad.fsl")
+	require.NoError(t, os.WriteFile(fslFile, []byte(`type Post { title: Strin }`), 0o644))
+
+	stdout, err := exec.Command(bin, "validate", "--format=json", fslFile).Output()
+	require.Error(t, err)
+
+	var report ValidationReport
+	require.NoError(t, json.Unmarshal(stdout, &report), "stdout must stay valid JSON: %s", stdout)
+	assert.Equal(t, 0, report.ValidFiles)
+}
+
+func TestCLI_TemplateValidateFailsOnInvalidTemplate(t *testing.T) {
+	bin := buildCLI(t)
+
+	file := filepath.Join(t.TempDir(), "bad.yaml")
+	require.NoError(t, os.WriteFile(file, []byte("name: Bad\ncategory: bogus\nfsl: \"type A { a: String }\"\n"), 0o644))
+
+	out, err := exec.Command(bin, "template", "validate", file).CombinedOutput()
+	require.Error(t, err, "template validate must fail: %s", out)
+}
+
+func TestCLI_LSPExitsOnSIGTERM(t *testing.T) {
+	bin := buildCLI(t)
+
+	cmd := exec.Command(bin, "lsp", "--stdio")
+	stdin, err := cmd.StdinPipe()
+	require.NoError(t, err)
+	t.Cleanup(func() { stdin.Close() })
+	stdout, err := cmd.StdoutPipe()
+	require.NoError(t, err)
+	require.NoError(t, cmd.Start())
+
+	initialize := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`
+	_, err = fmt.Fprintf(stdin, "Content-Length: %d\r\n\r\n%s", len(initialize), initialize)
+	require.NoError(t, err)
+	_, err = stdout.Read(make([]byte, 64))
+	require.NoError(t, err, "server should answer initialize")
+
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	require.NoError(t, cmd.Process.Signal(syscall.SIGTERM))
+
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		cmd.Process.Kill()
+		t.Fatal("fsl lsp ignored SIGTERM")
+	}
+}
+
+func TestResolveMigrationsDir(t *testing.T) {
+	writeMigration := func(t *testing.T, dir, name string) {
+		t.Helper()
+		require.NoError(t, os.MkdirAll(dir, 0o755))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o644))
+	}
+
+	tests := []struct {
+		name  string
+		setup func(t *testing.T, root string)
+		want  string
+	}{
+		{
+			name: "migrations inside the schema directory",
+			setup: func(t *testing.T, root string) {
+				writeMigration(t, filepath.Join(root, "schemas", "migrations"), "20260101000000_init.json")
+			},
+			want: filepath.Join("schemas", "migrations"),
+		},
+		{
+			name: "migrations beside the schema directory",
+			setup: func(t *testing.T, root string) {
+				writeMigration(t, filepath.Join(root, "migrations"), "20260101000000_init.json")
+			},
+			want: "migrations",
+		},
+		{
+			name: "unrelated json beside the schema directory is ignored",
+			setup: func(t *testing.T, root string) {
+				writeMigration(t, filepath.Join(root, "migrations"), "seed.json")
+			},
+			want: "",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			root := t.TempDir()
+			require.NoError(t, os.MkdirAll(filepath.Join(root, "schemas"), 0o755))
+			tt.setup(t, root)
+
+			withSlash := resolveMigrationsDir(filepath.Join(root, "schemas") + string(filepath.Separator))
+			withoutSlash := resolveMigrationsDir(filepath.Join(root, "schemas"))
+			if tt.want == "" {
+				assert.Equal(t, filepath.Join(root, "schemas", "migrations"), withSlash)
+				assert.Equal(t, filepath.Join(root, "migrations"), withoutSlash)
+				return
+			}
+			assert.Equal(t, filepath.Join(root, tt.want), withSlash)
+			assert.Equal(t, filepath.Join(root, tt.want), withoutSlash)
+		})
+	}
+}
+
+func TestParseSeedJSONKeepsLargeIntegers(t *testing.T) {
+	docs, err := parseSeedJSON([]byte(`[{"schema":"post","data":{"tweetId":1234567890123456789}}]`))
+	require.NoError(t, err)
+
+	payload, err := json.Marshal(docs[0].Data)
+	require.NoError(t, err)
+	assert.JSONEq(t, `{"tweetId":1234567890123456789}`, string(payload))
+	assert.Contains(t, string(payload), "1234567890123456789")
+
+	_, err = parseSeedJSON([]byte(`[] trailing`))
+	assert.Error(t, err)
 }
