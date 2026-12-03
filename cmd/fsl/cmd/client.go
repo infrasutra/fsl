@@ -10,8 +10,6 @@ import (
 	"time"
 )
 
-// unmarshalListResponse tries to decode body as []T, then falls back to
-// wrapper objects keyed by wrapperKeys (e.g. {"keys":[…], "data":[…]}).
 func unmarshalListResponse[T any](body []byte, wrapperKeys ...string) ([]T, error) {
 	var items []T
 	if err := json.Unmarshal(body, &items); err == nil {
@@ -34,15 +32,12 @@ func unmarshalListResponse[T any](body []byte, wrapperKeys ...string) ([]T, erro
 
 const defaultAPIURL = "http://localhost:7080"
 
-// apiClient holds configuration for making API requests.
 type apiClient struct {
 	baseURL    string
 	apiKey     string
 	httpClient *http.Client
 }
 
-// newAPIClient creates an HTTP client configured from the loaded config.
-// Falls back to environment variables and defaults when config values are absent.
 func newAPIClient() (*apiClient, error) {
 	apiURL := defaultAPIURL
 	apiKey := ""
@@ -54,7 +49,6 @@ func newAPIClient() (*apiClient, error) {
 		apiKey = config.Workspace.APIKey
 	}
 
-	// Allow environment variable overrides
 	if v := os.Getenv("FSL_API_URL"); v != "" {
 		apiURL = v
 	}
@@ -75,8 +69,6 @@ func newAPIClient() (*apiClient, error) {
 	}, nil
 }
 
-// apiRequest performs an HTTP request to the given path with an optional JSON body.
-// path should start with "/" (e.g. "/api/v1/schemas").
 func (c *apiClient) apiRequest(method, path string, body interface{}) ([]byte, error) {
 	var requestBody []byte
 	if body != nil {
@@ -90,7 +82,6 @@ func (c *apiClient) apiRequest(method, path string, body interface{}) ([]byte, e
 	return c.apiRequestRaw(method, path, "application/json", requestBody)
 }
 
-// apiRequestRaw performs a request with a raw byte body (e.g. plain text schema content).
 func (c *apiClient) apiRequestRaw(method, path, contentType string, body []byte) ([]byte, error) {
 	var bodyReader io.Reader
 	if body != nil {
@@ -127,7 +118,6 @@ func (c *apiClient) apiRequestRaw(method, path, contentType string, body []byte)
 	return respBody, nil
 }
 
-// handleAPIError maps HTTP status codes to user-friendly error messages.
 func handleAPIError(statusCode int, body []byte) error {
 	switch statusCode {
 	case http.StatusOK, http.StatusCreated, http.StatusAccepted, http.StatusNoContent:
@@ -155,7 +145,6 @@ func handleAPIError(statusCode int, body []byte) error {
 	}
 }
 
-// extractErrorMessage tries to pull an error message from a JSON response body.
 func extractErrorMessage(body []byte) string {
 	if len(body) == 0 {
 		return ""

@@ -48,7 +48,6 @@ func runLSP(cmd *cobra.Command, args []string) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Handle signals
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
 	go func() {
@@ -77,7 +76,6 @@ func runSocketServer(ctx context.Context, addr string) error {
 
 	fmt.Fprintf(os.Stderr, "FSL LSP server listening on %s\n", addr)
 
-	// Accept connections in a loop
 	for {
 		select {
 		case <-ctx.Done():
@@ -90,7 +88,6 @@ func runSocketServer(ctx context.Context, addr string) error {
 			continue
 		}
 
-		// Handle connection in goroutine
 		go func(c net.Conn) {
 			defer c.Close()
 			server := lsp.NewServer(c, c)

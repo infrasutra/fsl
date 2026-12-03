@@ -49,13 +49,11 @@ func init() {
 	_ = seedCmd.MarkFlagRequired("project")
 }
 
-// seedDocument represents one entry in the seed file.
 type seedDocument struct {
 	Schema string                 `json:"schema" yaml:"schema"`
 	Data   map[string]interface{} `json:"data"   yaml:"data"`
 }
 
-// createDocumentRequest is the payload sent to POST /api/v1/projects/{id}/documents.
 type createDocumentRequest struct {
 	Schema string                 `json:"schema"`
 	Data   map[string]interface{} `json:"data"`
@@ -121,7 +119,6 @@ func runSeed(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// loadSeedFile reads and parses a JSON or YAML seed file.
 func loadSeedFile(path string) ([]seedDocument, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -135,7 +132,6 @@ func loadSeedFile(path string) ([]seedDocument, error) {
 	case ".json":
 		return parseSeedJSON(data)
 	default:
-		// Try JSON first, then YAML.
 		docs, err := parseSeedJSON(data)
 		if err != nil {
 			return parseSeedYAML(data)

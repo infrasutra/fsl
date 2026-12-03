@@ -60,7 +60,6 @@ Supported conversions:
 	RunE: runTemplateConvert,
 }
 
-// Flags
 var (
 	templatePath     string
 	templateCategory string
@@ -69,18 +68,15 @@ var (
 func init() {
 	rootCmd.AddCommand(templateCmd)
 
-	// Add subcommands
 	templateCmd.AddCommand(templateListCmd)
 	templateCmd.AddCommand(templateValidateCmd)
 	templateCmd.AddCommand(templateConvertCmd)
 
-	// Flags for list
 	templateListCmd.Flags().StringVar(&templatePath, "path", "./templates", "Path to templates directory")
 	templateListCmd.Flags().StringVar(&templateCategory, "category", "", "Filter by category (content, commerce, marketing, system, custom)")
 }
 
 func runTemplateList(cmd *cobra.Command, args []string) error {
-	// Check if directory exists
 	info, err := os.Stat(templatePath)
 	if os.IsNotExist(err) {
 		fmt.Printf("Templates directory '%s' does not exist.\n", templatePath)
@@ -94,7 +90,6 @@ func runTemplateList(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("'%s' is not a directory", templatePath)
 	}
 
-	// Find template files
 	var templates []*template.TemplateFile
 	var files []string
 
@@ -114,7 +109,6 @@ func runTemplateList(cmd *cobra.Command, args []string) error {
 				return nil
 			}
 
-			// Apply category filter
 			if templateCategory != "" && t.Category != templateCategory {
 				return nil
 			}
@@ -137,7 +131,6 @@ func runTemplateList(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Print templates
 	fmt.Printf("Found %d template(s):\n\n", len(templates))
 
 	for i, t := range templates {
@@ -160,12 +153,11 @@ func runTemplateList(cmd *cobra.Command, args []string) error {
 func runTemplateValidate(cmd *cobra.Command, args []string) error {
 	path := args[0]
 
-	// Parse and validate
 	t, err := template.ParseFile(path)
 	if err != nil {
 		fmt.Printf("\033[31m✗\033[0m Template validation failed:\n")
 		fmt.Printf("  %v\n", err)
-		return nil // Don't return error to allow other processing
+		return nil
 	}
 
 	fmt.Printf("\033[32m✓\033[0m Template '%s' is valid\n", t.Name)
@@ -195,13 +187,11 @@ func runTemplateConvert(cmd *cobra.Command, args []string) error {
 	inputPath := args[0]
 	outputPath := args[1]
 
-	// Parse input
 	t, err := template.ParseFile(inputPath)
 	if err != nil {
 		return fmt.Errorf("failed to parse input: %w", err)
 	}
 
-	// Determine output format from extension
 	ext := strings.ToLower(filepath.Ext(outputPath))
 	var format string
 	switch ext {
@@ -213,7 +203,6 @@ func runTemplateConvert(cmd *cobra.Command, args []string) error {
 		format = "yaml"
 	}
 
-	// Write output
 	if err := template.WriteFile(t, outputPath, format); err != nil {
 		return fmt.Errorf("failed to write output: %w", err)
 	}
