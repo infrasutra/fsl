@@ -126,6 +126,37 @@ func TestGenerateSharedEnumOnce(t *testing.T) {
 	}
 }
 
+func TestGenerateEscapesReservedFieldNames(t *testing.T) {
+	tests := []struct {
+		name     string
+		required bool
+	}{
+		{"from", true},
+		{"class", false},
+		{"date", false},
+		{"datetime", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			schema := &parser.CompiledSchema{Name: "Event", ApiID: "event", Fields: []parser.CompiledField{{Name: tt.name, Type: parser.TypeDate, Required: tt.required}}}
+			generated, err := New().Generate([]*parser.CompiledSchema{schema}, sdk.GeneratorConfig{})
+			if err != nil {
+				t.Fatalf("Generate: %v", err)
+			}
+			models := generated.Files["models.py"]
+			if strings.Contains(models, "\n    "+tt.name+":") {
+				t.Fatalf("models.py declares unescaped field %q", tt.name)
+			}
+			if n := strings.Count(models, "\n    "+tt.name+"_: "); n != 3 {
+				t.Fatalf("expected 3 escaped %q fields, got %d", tt.name, n)
+			}
+			if n := strings.Count(models, `alias="`+tt.name+`")`); n != 3 {
+				t.Fatalf("expected 3 aliases to %q, got %d", tt.name, n)
+			}
+		})
+	}
+}
+
 func TestGenerateCMSClientMethods(t *testing.T) {
 	gen := New()
 	generated, err := gen.Generate([]*parser.CompiledSchema{sampleSchema()}, sdk.GeneratorConfig{

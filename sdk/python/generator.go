@@ -3,6 +3,7 @@ package python
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -139,11 +140,19 @@ func (g *Generator) generateModel(schema *parser.CompiledSchema, _ sdk.Generator
 
 	for _, field := range schema.Fields {
 		pyType := MapFieldTypeWithOptional(&field)
-		fieldName := ToSnakeCase(field.Name)
+		fieldName := pyFieldName(field.Name)
+		optional := !field.Required && !field.ArrayReq
 
-		if !field.Required && !field.ArrayReq {
+		switch {
+		case fieldName != ToSnakeCase(field.Name):
+			defaultArg := "..."
+			if optional {
+				defaultArg = "default=None"
+			}
+			buf.WriteString(fmt.Sprintf("    %s: %s = Field(%s%s)\n", fieldName, pyType, defaultArg, g.fieldAliasArg(field.Name, fieldName)))
+		case optional:
 			buf.WriteString(fmt.Sprintf("    %s: %s = None\n", fieldName, pyType))
-		} else {
+		default:
 			buf.WriteString(fmt.Sprintf("    %s: %s\n", fieldName, pyType))
 		}
 	}
@@ -169,7 +178,7 @@ func (g *Generator) generateCreateInput(schema *parser.CompiledSchema, _ sdk.Gen
 
 	for _, field := range schema.Fields {
 		pyType := g.mapInputFieldType(&field)
-		fieldName := ToSnakeCase(field.Name)
+		fieldName := pyFieldName(field.Name)
 		aliasArg := g.fieldAliasArg(field.Name, fieldName)
 
 		if !field.Required && !field.ArrayReq {
@@ -199,7 +208,7 @@ func (g *Generator) generateUpdateInput(schema *parser.CompiledSchema, _ sdk.Gen
 
 	for _, field := range schema.Fields {
 		pyType := g.mapInputFieldType(&field)
-		fieldName := ToSnakeCase(field.Name)
+		fieldName := pyFieldName(field.Name)
 		aliasArg := g.fieldAliasArg(field.Name, fieldName)
 		if !strings.HasPrefix(pyType, "Optional[") {
 			pyType = "Optional[" + pyType + "]"
@@ -210,6 +219,18 @@ func (g *Generator) generateUpdateInput(schema *parser.CompiledSchema, _ sdk.Gen
 	buf.WriteString("\n    model_config = {\"populate_by_name\": True}\n")
 
 	return buf.String()
+}
+
+var reservedFieldNames = strings.Fields(`False None True and as assert async await break class continue
+def del elif else except finally for from global if import in is lambda nonlocal not or pass raise
+return try while with yield date datetime Any Literal Optional Field BaseModel`)
+
+func pyFieldName(name string) string {
+	snake := ToSnakeCase(name)
+	if slices.Contains(reservedFieldNames, snake) {
+		return snake + "_"
+	}
+	return snake
 }
 
 // fieldAliasArg returns a Field alias argument if the Python name differs from the FSL name.
