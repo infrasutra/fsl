@@ -49,3 +49,28 @@ func TestFormat_InvalidSchemaReturnsError(t *testing.T) {
 func TestFormatSchemaNil(t *testing.T) {
 	assert.Equal(t, "", FormatSchema(nil))
 }
+
+func TestFormat_KeepsStringsVerbatim(t *testing.T) {
+	input := "type Address {\n  zip: String @pattern(\"^\\d{5}$\") @label(\"Say \\\"hi\\\"\")\n}\n"
+
+	once, err := Format(input)
+	require.NoError(t, err)
+	twice, err := Format(once)
+	require.NoError(t, err)
+
+	assert.Equal(t, input, once)
+	assert.Equal(t, once, twice)
+}
+
+func TestFormat_RefusesSourceWithComments(t *testing.T) {
+	for name, input := range map[string]string{
+		"line comment":     "// Blog\ntype Post {\n  title: String\n}\n",
+		"trailing comment": "type Post {\n  title: String // headline\n}\n",
+		"block comment":    "/* Blog */\ntype Post {\n  title: String\n}\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Format(input)
+			assert.ErrorIs(t, err, ErrFormatComments)
+		})
+	}
+}

@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -46,6 +47,10 @@ func runFormat(cmd *cobra.Command, args []string) error {
 		}
 
 		formatted, err := parser.Format(string(content))
+		if errors.Is(err, parser.ErrFormatComments) {
+			fmt.Printf("skipped %s: it has comments, which formatting would delete\n", file)
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("cannot format %s: %w", file, err)
 		}

@@ -1,6 +1,7 @@
 package parser
 
 import (
+	"errors"
 	"fmt"
 	"sort"
 	"strconv"
@@ -46,12 +47,19 @@ func makeDecoratorRank() map[string]int {
 	return rank
 }
 
+// ErrFormatComments is returned by Format for a source that contains comments,
+// which formatting would delete.
+var ErrFormatComments = errors.New("formatting would delete comments")
+
 func Format(source string) (string, error) {
 	lexer := NewLexer(source)
 	p := NewParser(lexer)
 	schema, err := p.ParseSchema()
 	if err != nil {
 		return "", err
+	}
+	if lexer.sawComment {
+		return "", ErrFormatComments
 	}
 	return FormatSchema(schema), nil
 }
@@ -170,7 +178,7 @@ func formatFieldType(field FieldDef) string {
 func formatInlineEnum(values []string) string {
 	parts := make([]string, 0, len(values))
 	for _, value := range values {
-		parts = append(parts, strconv.Quote(value))
+		parts = append(parts, quoteRaw(value))
 	}
 	return strings.Join(parts, " | ")
 }
@@ -186,7 +194,7 @@ func formatDecorator(name string, value any) string {
 func formatDecoratorArg(value any) string {
 	switch v := value.(type) {
 	case string:
-		return strconv.Quote(v)
+		return quoteRaw(v)
 	case bool:
 		if v {
 			return "true"
@@ -225,7 +233,7 @@ func formatDecoratorArg(value any) string {
 	case []string:
 		parts := make([]string, 0, len(v))
 		for _, item := range v {
-			parts = append(parts, strconv.Quote(item))
+			parts = append(parts, quoteRaw(item))
 		}
 		return strings.Join(parts, ", ")
 	case map[string]any:
@@ -338,4 +346,8 @@ func decoratorArgsToCanonicalValue(args []any) any {
 	}
 
 	return args
+}
+
+func quoteRaw(s string) string {
+	return `"` + s + `"`
 }
