@@ -171,3 +171,30 @@ func mustParse(t *testing.T, input string) *Schema {
 	require.NotNil(t, result.Schema)
 	return result.Schema
 }
+
+func TestCompileMultiple_MatchesCompile(t *testing.T) {
+	schema := mustParse(t, `
+enum Status { draft, live }
+
+@icon("file")
+@description("Posts")
+type Post {
+  status: Status!
+  tags: [Tag!] @relation
+}
+
+type Tag {
+  name: String!
+}
+`)
+
+	compiled, err := CompileMultiple(schema, "blog", false)
+	require.NoError(t, err)
+
+	want, err := CompileWithOptions(schema, "Post", "blog_0", false, Options{})
+	require.NoError(t, err)
+	assert.Equal(t, want, compiled[0])
+	assert.Len(t, compiled[0].Enums, 1)
+	require.Len(t, compiled[0].Relations, 1)
+	assert.False(t, compiled[0].Relations[0].IsRequired, "[Tag!] is an optional list")
+}
