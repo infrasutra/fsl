@@ -44,40 +44,19 @@ func GetDefinition(doc *Document, pos Position) *Location {
 
 // GetReferences returns all references to a symbol
 func GetReferences(doc *Document, pos Position, includeDeclaration bool) []Location {
+	return referencesIn(doc, pos, includeDeclaration, []*Document{doc})
+}
+
+func referencesIn(doc *Document, pos Position, includeDeclaration bool, docs []*Document) []Location {
 	word := doc.GetWordAt(pos)
-	if word == "" {
+	if !declaresTypeOrEnum(docs, word) {
 		return nil
 	}
 
 	var locations []Location
-
-	schema := doc.GetSchema()
-	if schema == nil {
-		return locations
+	for _, d := range docs {
+		locations = append(locations, findTypeReferences(d, word, includeDeclaration)...)
 	}
-
-	// Check if it's a type name
-	isType := false
-	for _, t := range schema.Types {
-		if t.Name == word {
-			isType = true
-			break
-		}
-	}
-	if !isType {
-		for _, e := range schema.Enums {
-			if e.Name == word {
-				isType = true
-				break
-			}
-		}
-	}
-
-	if isType {
-		// Find all references to this type
-		locations = findTypeReferences(doc, word, includeDeclaration)
-	}
-
 	return locations
 }
 

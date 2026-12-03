@@ -1,6 +1,10 @@
 package lsp
 
 import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -145,4 +149,58 @@ type Page {
 		}
 		assert.Equal(t, tt.want, got, "includeDeclaration=%v", tt.includeDeclaration)
 	}
+}
+
+func TestHandler_RenameAndReferencesSpanSchemaDirectory(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{
+		"a.fsl": "type Author {\n  name: String!\n}\n",
+		"b.fsl": "type Book {\n  author: Author @relation\n}\n",
+	}
+	for name, content := range files {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o644))
+	}
+	aURI := pathToURI(filepath.Join(dir, "a.fsl"), runtime.GOOS)
+	bURI := pathToURI(filepath.Join(dir, "b.fsl"), runtime.GOOS)
+	declaration, usage := span(0, 5, 11), span(1, 10, 16)
+
+	tests := []struct {
+		open string
+		pos  Position
+	}{
+		{"a.fsl", declaration.Start},
+		{"b.fsl", usage.Start},
+	}
+	for _, tt := range tests {
+		t.Run("from "+tt.open, func(t *testing.T) {
+			handler := NewHandler(&Server{documents: NewDocumentStore()})
+			uri := pathToURI(filepath.Join(dir, tt.open), runtime.GOOS)
+			handler.server.GetDocuments().Open(uri, files[tt.open], 1)
+			at := TextDocumentPositionParams{TextDocument: TextDocumentIdentifier{URI: uri}, Position: tt.pos}
+
+			prepared, err := handler.handlePrepareRename(mustJSON(t, at))
+			require.NoError(t, err)
+			require.NotNil(t, prepared.(*PrepareRenameResult))
+
+			result, err := handler.handleRename(mustJSON(t, RenameParams{TextDocumentPositionParams: at, NewName: "Writer"}))
+			require.NoError(t, err)
+			edit := result.(*WorkspaceEdit)
+			require.NotNil(t, edit)
+			assert.Equal(t, map[string][]TextEdit{
+				aURI: {{Range: declaration, NewText: "Writer"}},
+				bURI: {{Range: usage, NewText: "Writer"}},
+			}, edit.Changes)
+
+			result, err = handler.handleReferences(mustJSON(t, ReferenceParams{TextDocumentPositionParams: at, Context: ReferenceContext{IncludeDeclaration: true}}))
+			require.NoError(t, err)
+			assert.Equal(t, []Location{{URI: aURI, Range: declaration}, {URI: bURI, Range: usage}}, result)
+		})
+	}
+}
+
+func mustJSON(t *testing.T, v any) json.RawMessage {
+	t.Helper()
+	data, err := json.Marshal(v)
+	require.NoError(t, err)
+	return data
 }
