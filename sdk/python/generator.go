@@ -78,8 +78,14 @@ func (g *Generator) generateModels(schemas []*parser.CompiledSchema, config sdk.
 	buf.WriteString(BuiltInTypes())
 
 	// Generate enum classes (as Literal type aliases)
+	emitted := map[string]bool{}
 	for _, schema := range schemas {
 		for _, enum := range schema.Enums {
+			key := enum.Name + "=" + strings.Join(enum.Values, "|")
+			if emitted[key] {
+				continue
+			}
+			emitted[key] = true
 			buf.WriteString(g.generateEnumType(&enum))
 			buf.WriteString("\n\n")
 		}
