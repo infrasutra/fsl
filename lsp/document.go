@@ -15,7 +15,6 @@ type Document struct {
 	Version int
 	Lines   []string
 
-	// Parsed data (cached)
 	mu           sync.RWMutex
 	parsedSchema *parser.Schema
 	parseResult  *parser.DiagnosticsResult
@@ -145,16 +144,13 @@ func (d *Document) GetWordAt(pos Position) string {
 		return ""
 	}
 
-	// Find word boundaries
 	start := pos.Character
 	end := pos.Character
 
-	// Go backwards to find start
 	for start > 0 && isWordChar(line[start-1]) {
 		start--
 	}
 
-	// Go forwards to find end
 	for end < len(line) && isWordChar(line[end]) {
 		end++
 	}
@@ -210,7 +206,7 @@ func (d *Document) OffsetToPosition(offset int) Position {
 func (d *Document) PositionToOffset(pos Position) int {
 	offset := 0
 	for i := 0; i < pos.Line && i < len(d.Lines); i++ {
-		offset += len(d.Lines[i]) + 1 // +1 for newline
+		offset += len(d.Lines[i]) + 1
 	}
 	offset += pos.Character
 	return offset

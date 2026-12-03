@@ -59,7 +59,6 @@ func TestGetRename_Type(t *testing.T) {
 	edits := edit.Changes[doc.URI]
 	assert.GreaterOrEqual(t, len(edits), 2, "should rename at least the definition and usage")
 
-	// Verify all edits replace with new name
 	for _, e := range edits {
 		assert.Equal(t, "BlogPost", e.NewText)
 	}
@@ -89,7 +88,6 @@ func TestGetRename_NonRenameable(t *testing.T) {
 func TestGetRename_NilDoc(t *testing.T) {
 	doc := newDoc("type Post {\n  title: String!\n}")
 
-	// Position on keyword "type"
 	edit := GetRename(doc, Position{Line: 0, Character: 1}, "NewName")
 	assert.Nil(t, edit, "keyword should not produce rename edits")
 }
@@ -99,9 +97,7 @@ func TestFindRenameEdits_WholeWord(t *testing.T) {
 
 	edits := findRenameEdits(doc, "Post", "Article")
 
-	// Should match "Post" on line 0 but NOT "postId" on line 2 (different case, but let's verify whole word)
 	for _, e := range edits {
-		// Each edit range should be exactly 4 characters (length of "Post")
 		assert.Equal(t, e.Range.End.Character-e.Range.Start.Character, len("Post"))
 		assert.Equal(t, "Article", e.NewText)
 	}

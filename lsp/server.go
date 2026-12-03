@@ -80,7 +80,6 @@ type JSONRPCError struct {
 }
 
 func (s *Server) readMessage() (*JSONRPCMessage, error) {
-	// Read headers
 	var contentLength int
 	for {
 		line, err := s.reader.ReadString('\n')
@@ -106,7 +105,6 @@ func (s *Server) readMessage() (*JSONRPCMessage, error) {
 		return nil, fmt.Errorf("missing content-length header")
 	}
 
-	// Read content
 	content := make([]byte, contentLength)
 	_, err := io.ReadFull(s.reader, content)
 	if err != nil {

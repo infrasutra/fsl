@@ -257,7 +257,7 @@ func TestGetHover_FieldType(t *testing.T) {
 
 func TestGetHover_SlicesDecorator(t *testing.T) {
 	doc := newDoc("type Page {\n  slices: JSON! @slices(hero: HeroSlice)\n}\n\ntype HeroSlice {\n  heading: String!\n}")
-	hover := GetHover(doc, Position{Line: 1, Character: 17}) // @slices
+	hover := GetHover(doc, Position{Line: 1, Character: 17})
 	require.NotNil(t, hover)
 	assert.Contains(t, hover.Contents.Value, "@slices")
 	assert.Contains(t, hover.Contents.Value, "typed slice-zone")

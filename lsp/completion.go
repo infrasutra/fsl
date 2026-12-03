@@ -6,8 +6,6 @@ import (
 	"github.com/infrasutra/fsl/parser"
 )
 
-// Built-in completions for FSL
-
 var typeKeywords = []CompletionItem{
 	{
 		Label:            "type",
@@ -245,7 +243,6 @@ func GetCompletions(doc *Document, pos Position) *CompletionList {
 		return &CompletionList{Items: typeKeywords}
 	}
 
-	// Get context before cursor
 	prefix := strings.TrimSpace(line[:pos.Character])
 
 	items := []CompletionItem{}
@@ -255,10 +252,8 @@ func GetCompletions(doc *Document, pos Position) *CompletionList {
 		return &CompletionList{Items: items, IsIncomplete: false}
 	}
 
-	// Check context
 	switch {
 	case strings.HasPrefix(prefix, "@"):
-		// Decorator context - determine if type-level or field-level
 		if isAtTypeLevel(doc, pos) {
 			items = append(items, typeDecorators...)
 		} else {
@@ -266,22 +261,17 @@ func GetCompletions(doc *Document, pos Position) *CompletionList {
 		}
 
 	case strings.HasSuffix(prefix, ":"):
-		// After colon - suggest types
 		items = append(items, fieldTypes...)
-		// Also suggest custom types from schema
 		items = append(items, getCustomTypeCompletions(doc)...)
 
 	case prefix == "" || prefix == "//" || strings.HasPrefix(prefix, "//"):
-		// Empty line or comment - suggest type/enum keywords
 		items = append(items, typeKeywords...)
 		items = append(items, typeDecorators...)
 
 	case strings.Contains(prefix, "{"):
-		// Inside a type body - could be field definition
 		items = append(items, fieldDecorators...)
 
 	default:
-		// Default - provide all completions
 		items = append(items, typeKeywords...)
 		items = append(items, fieldTypes...)
 		items = append(items, fieldDecorators...)
@@ -305,23 +295,19 @@ func isInsideRelationDecorator(line string, pos Position) bool {
 	return true
 }
 
-// isAtTypeLevel determines if position is at type level (outside field definitions)
 func isAtTypeLevel(doc *Document, pos Position) bool {
-	// Simple heuristic: count braces before position
 	braceCount := 0
 	for i := 0; i < pos.Line; i++ {
 		line := doc.GetLine(i)
 		braceCount += strings.Count(line, "{") - strings.Count(line, "}")
 	}
 
-	// Also check current line up to cursor
 	partial := doc.GetLine(pos.Line)[:pos.Character]
 	braceCount += strings.Count(partial, "{") - strings.Count(partial, "}")
 
 	return braceCount == 0
 }
 
-// getCustomTypeCompletions returns completions for custom types defined in the schema
 func getCustomTypeCompletions(doc *Document) []CompletionItem {
 	schema := doc.GetSchema()
 	if schema == nil {
@@ -330,7 +316,6 @@ func getCustomTypeCompletions(doc *Document) []CompletionItem {
 
 	items := []CompletionItem{}
 
-	// Add types
 	for _, t := range schema.Types {
 		items = append(items, CompletionItem{
 			Label:  t.Name,
@@ -339,7 +324,6 @@ func getCustomTypeCompletions(doc *Document) []CompletionItem {
 		})
 	}
 
-	// Add enums
 	for _, e := range schema.Enums {
 		items = append(items, CompletionItem{
 			Label:  e.Name,
