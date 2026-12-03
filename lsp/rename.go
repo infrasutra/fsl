@@ -73,7 +73,6 @@ func declaresTypeOrEnum(docs []*Document, name string) bool {
 	return false
 }
 
-// findRenameEdits finds all occurrences of oldName and creates text edits to replace with newName
 func findRenameEdits(doc *Document, oldName, newName string) []TextEdit {
 	var edits []TextEdit
 	for _, match := range findIdentifiers(doc, oldName) {

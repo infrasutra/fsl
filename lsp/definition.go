@@ -18,10 +18,8 @@ func GetDefinition(doc *Document, pos Position) *Location {
 		return nil
 	}
 
-	// Look for type definition
 	for _, t := range schema.Types {
 		if t.Name == word {
-			// Find the type definition in the document
 			loc := findTypeDefinition(doc, t.Name)
 			if loc != nil {
 				return loc
@@ -29,7 +27,6 @@ func GetDefinition(doc *Document, pos Position) *Location {
 		}
 	}
 
-	// Look for enum definition
 	for _, e := range schema.Enums {
 		if e.Name == word {
 			loc := findEnumDefinition(doc, e.Name)
@@ -62,11 +59,9 @@ func referencesIn(doc *Document, pos Position, includeDeclaration bool, docs []*
 
 func findTypeDefinition(doc *Document, typeName string) *Location {
 	for i, line := range doc.Lines {
-		// Look for "type TypeName {" pattern
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "type ") {
 			rest := strings.TrimPrefix(trimmed, "type ")
-			// Get the name (next word)
 			parts := strings.Fields(rest)
 			if len(parts) > 0 && parts[0] == typeName {
 				col := strings.Index(line, typeName)
@@ -85,7 +80,6 @@ func findTypeDefinition(doc *Document, typeName string) *Location {
 
 func findEnumDefinition(doc *Document, enumName string) *Location {
 	for i, line := range doc.Lines {
-		// Look for "enum EnumName {" pattern
 		trimmed := strings.TrimSpace(line)
 		if strings.HasPrefix(trimmed, "enum ") {
 			rest := strings.TrimPrefix(trimmed, "enum ")
