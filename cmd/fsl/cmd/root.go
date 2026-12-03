@@ -51,7 +51,7 @@ var (
 )
 
 var rootCmd = &cobra.Command{
-	Use:   "fluxcms",
+	Use:   "fsl",
 	Short: "FSL CLI - Schema-first headless CMS tooling",
 	Long: `FSL CLI provides tools for managing FSL schemas, migrations,
 TypeScript SDK generation, and CMS server integration.
@@ -75,8 +75,8 @@ func Execute() error {
 func init() {
 	cobra.OnInitialize(initConfig)
 
-	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is .fluxcms.yaml)")
-	rootCmd.SetVersionTemplate(fmt.Sprintf("fluxcms version %s (built %s)\n", Version, BuildDate))
+	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "", "config file (default is .fsl.yaml)")
+	rootCmd.SetVersionTemplate(fmt.Sprintf("fsl version %s (built %s)\n", Version, BuildDate))
 }
 
 func initConfig() {
@@ -97,27 +97,15 @@ func initConfig() {
 	}
 }
 
+var configFileNames = []string{".fsl.yaml", ".fsl.yml", ".fluxcms.yaml", ".fluxcms.yml"}
+
 func findConfigFile(dir string) string {
 	for {
-		// Prefer .fluxcms.yaml (canonical), then legacy names for backward compat
-		configPath := filepath.Join(dir, ".fluxcms.yaml")
-		if _, err := os.Stat(configPath); err == nil {
-			return configPath
-		}
-
-		configPath = filepath.Join(dir, ".fluxcms.yml")
-		if _, err := os.Stat(configPath); err == nil {
-			return configPath
-		}
-
-		configPath = filepath.Join(dir, ".fsl.yaml")
-		if _, err := os.Stat(configPath); err == nil {
-			return configPath
-		}
-
-		configPath = filepath.Join(dir, ".fsl.yml")
-		if _, err := os.Stat(configPath); err == nil {
-			return configPath
+		for _, name := range configFileNames {
+			configPath := filepath.Join(dir, name)
+			if _, err := os.Stat(configPath); err == nil {
+				return configPath
+			}
 		}
 
 		parent := filepath.Dir(dir)

@@ -1,6 +1,6 @@
 version: 2
 
-project_name: fluxcms
+project_name: fsl
 
 before:
   hooks:
@@ -8,9 +8,9 @@ before:
     - go test ./...
 
 builds:
-  - id: fluxcms
-    main: ./cmd/fluxcms
-    binary: fluxcms
+  - id: fsl
+    main: ./cmd/fsl
+    binary: fsl
     env:
       - CGO_ENABLED=0
     goos:
@@ -22,17 +22,17 @@ builds:
       - arm64
     ldflags:
       - -s -w
-      - -X github.com/infrasutra/fsl/cmd/fluxcms/cmd.Version={{.Version}}
-      - -X github.com/infrasutra/fsl/cmd/fluxcms/cmd.BuildDate={{.Date}}
+      - -X github.com/infrasutra/fsl/cmd/fsl/cmd.Version={{.Version}}
+      - -X github.com/infrasutra/fsl/cmd/fsl/cmd.BuildDate={{.Date}}
       - -X github.com/infrasutra/fsl/lsp.Version={{.Version}}
 
 archives:
   - id: default
-    format: tar.gz
+    formats: [tar.gz]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
 
 checksum:
   name_template: checksums.txt
@@ -44,3 +44,19 @@ changelog:
       - "^docs:"
       - "^test:"
       - "^chore:"
+
+homebrew_casks:
+  - name: fsl
+    repository:
+      owner: infrasutra
+      name: homebrew-tap
+      token: "{{ .Env.TAP_GITHUB_TOKEN }}"
+    homepage: https://github.com/infrasutra/fsl
+    description: "Flux Schema Language toolkit: parser, LSP, and SDK codegen"
+    license: Apache-2.0
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/fsl"]
+          end

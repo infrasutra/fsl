@@ -1,0 +1,20 @@
+{
+  "name": "@infrasutra/fsl",
+  "version": "0.0.0",
+  "description": "Flux Schema Language toolkit: parser, LSP, and SDK codegen",
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/infrasutra/fsl",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/infrasutra/fsl.git"
+  },
+  "bin": {
+    "fsl": "bin/fsl.js"
+  },
+  "files": [
+    "bin"
+  ],
+  "engines": {
+    "node": ">=18"
+  }
+}

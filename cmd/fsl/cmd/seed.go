@@ -28,10 +28,10 @@ format is detected by extension (.json or .yaml/.yml).
 
 Examples:
   # Seed documents from a JSON file
-  fluxcms seed ./seeds/posts.json --project proj_abc123
+  fsl seed ./seeds/posts.json --project proj_abc123
 
   # Seed documents from a YAML file, overriding schema for all documents
-  fluxcms seed ./seeds/posts.yaml --project proj_abc123 --schema post
+  fsl seed ./seeds/posts.yaml --project proj_abc123 --schema post
 
 Seed file format (JSON):
   [

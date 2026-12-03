@@ -15,7 +15,7 @@ var initCmd = &cobra.Command{
 
 This creates:
   - schemas/ directory with an example schema
-  - .fluxcms.yaml configuration file
+  - .fsl.yaml configuration file
   - README.md with getting started instructions`,
 	Args: cobra.MaximumNArgs(1),
 	RunE: runInit,
@@ -93,7 +93,7 @@ enum PostStatus {
 		return fmt.Errorf("failed to create example schema: %w", err)
 	}
 
-	// Create .fluxcms.yaml
+	// Create .fsl.yaml
 	configContent := `version: "1"
 
 # Workspace connection (optional - for remote sync)
@@ -113,7 +113,7 @@ output:
   go:
     directory: "./pkg/client"
 `
-	configPath := filepath.Join(projectDir, ".fluxcms.yaml")
+	configPath := filepath.Join(projectDir, ".fsl.yaml")
 	if err := os.WriteFile(configPath, []byte(configContent), 0o644); err != nil {
 		return fmt.Errorf("failed to create config file: %w", err)
 	}
@@ -128,25 +128,25 @@ This project uses [FSL](https://github.com/infrasutra/fsl) for schema-first mode
 ### Validate Schemas
 
 ` + "```bash" + `
-fluxcms validate ./schemas/
+fsl validate ./schemas/
 ` + "```" + `
 
 ### Generate TypeScript SDK
 
 ` + "```bash" + `
-fluxcms generate typescript --schema=./schemas/ --output=./sdk/
+fsl generate typescript --schema=./schemas/ --output=./sdk/
 ` + "```" + `
 
 ### Generate Go SDK
 
 ` + "```bash" + `
-fluxcms generate go --schema=./schemas/ --output=./pkg/client
+fsl generate go --schema=./schemas/ --output=./pkg/client
 ` + "```" + `
 
 ### Check for Breaking Changes
 
 ` + "```bash" + `
-fluxcms migrate check --schema=./schemas/
+fsl migrate check --schema=./schemas/
 ` + "```" + `
 
 ## Project Structure
@@ -157,7 +157,7 @@ fluxcms migrate check --schema=./schemas/
 │   └── example.fsl    # Example schema
 ├── sdk/               # Generated TypeScript SDK (after generation)
 ├── pkg/client/        # Generated Go SDK (after generation)
-├── .fluxcms.yaml          # Project configuration
+├── .fsl.yaml          # Project configuration
 └── README.md          # This file
 ` + "```" + `
 
@@ -186,7 +186,7 @@ Install the FSL extension for your editor:
 Start the LSP server:
 
 ` + "```bash" + `
-fluxcms lsp --stdio
+fsl lsp --stdio
 ` + "```" + `
 `
 	readmePath := filepath.Join(projectDir, "README.md")
@@ -216,8 +216,8 @@ sdk/
 	if projectDir != "." {
 		fmt.Printf("  cd %s\n", projectDir)
 	}
-	fmt.Println("  fluxcms validate ./schemas/  # Validate schemas")
-	fmt.Println("  fluxcms generate typescript  # Generate SDK")
+	fmt.Println("  fsl validate ./schemas/  # Validate schemas")
+	fmt.Println("  fsl generate typescript  # Generate SDK")
 	fmt.Println()
 
 	return nil

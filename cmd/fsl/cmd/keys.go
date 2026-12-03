@@ -26,7 +26,7 @@ var keysListCmd = &cobra.Command{
 	Long: `List all API keys for the current workspace.
 
 Examples:
-  fluxcms keys list`,
+  fsl keys list`,
 	RunE: runKeysList,
 }
 
@@ -37,10 +37,10 @@ var keysCreateCmd = &cobra.Command{
 
 Examples:
   # Create a read-only API key
-  fluxcms keys create "CI Read Key" --scope read-only
+  fsl keys create "CI Read Key" --scope read-only
 
   # Create an admin API key
-  fluxcms keys create "Deploy Bot" --scope admin`,
+  fsl keys create "Deploy Bot" --scope admin`,
 	Args: cobra.ExactArgs(1),
 	RunE: runKeysCreate,
 }
@@ -51,7 +51,7 @@ var keysRevokeCmd = &cobra.Command{
 	Long: `Revoke an API key by its ID. This action cannot be undone.
 
 Examples:
-  fluxcms keys revoke key_abc123`,
+  fsl keys revoke key_abc123`,
 	Args: cobra.ExactArgs(1),
 	RunE: runKeysRevoke,
 }

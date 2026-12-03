@@ -16,9 +16,9 @@ var formatCmd = &cobra.Command{
 	Long: `Format one or more FSL schema files using canonical FSL style.
 
 Examples:
-  fluxcms format schema.fsl
-  fluxcms format ./schemas
-  fluxcms format --check ./schemas`,
+  fsl format schema.fsl
+  fsl format ./schemas
+  fsl format --check ./schemas`,
 	RunE: runFormat,
 }
 
