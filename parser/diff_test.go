@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // helpers to build test fixtures
@@ -497,4 +498,33 @@ func TestDiffSchemas_VersionsAndChecksums(t *testing.T) {
 	assert.Equal(t, 2, diff.ToVersion)
 	assert.Equal(t, "aaa", diff.FromChecksum)
 	assert.Equal(t, "bbb", diff.ToChecksum)
+}
+
+func TestDiffSchemas_FlagsBreakingChanges(t *testing.T) {
+	tests := []struct {
+		name     string
+		from, to string
+		breaking bool
+	}{
+		{"required list added", `tags: String`, "tags: String\n  extra: [String]!", true},
+		{"optional list of required items added", `tags: String`, "tags: String\n  extra: [String!]", false},
+		{"pattern changed", `zip: String @pattern("^[0-9]+$")`, `zip: String @pattern("^[0-9]{5}$")`, true},
+		{"formats added", `img: Image`, `img: Image @formats("png")`, true},
+		{"format removed", `img: Image @formats("png", "jpg")`, `img: Image @formats("png")`, true},
+		{"format allowed", `img: Image @formats("png")`, `img: Image @formats("png", "jpg")`, false},
+		{"maxSize lowered", `img: Image @maxSize(1000)`, `img: Image @maxSize(10)`, true},
+		{"maxSize raised", `img: Image @maxSize(10)`, `img: Image @maxSize(1000)`, false},
+		{"precision lowered", `price: Float @precision(4)`, `price: Float @precision(2)`, true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			from, err := ParseAndCompile("type T {\n  "+tt.from+"\n}", "T", "t", false)
+			require.NoError(t, err)
+			to, err := ParseAndCompile("type T {\n  "+tt.to+"\n}", "T", "t", false)
+			require.NoError(t, err)
+
+			assert.Equal(t, tt.breaking, DiffSchemas(from, to).HasBreaking, "%+v", DiffSchemas(from, to).Changes)
+		})
+	}
 }

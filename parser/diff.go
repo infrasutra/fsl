@@ -3,6 +3,7 @@ package parser
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // ChangeType represents the type of schema change
@@ -172,7 +173,7 @@ func (d *SchemaDiff) compareFieldSets(prefix string, fromList, toList []Compiled
 		fromField, exists := fromFields[name]
 		if !exists {
 
-			breaking := toField.Required && !hasDefault(toField)
+			breaking := (toField.Array && toField.ArrayReq || !toField.Array && toField.Required) && !hasDefault(toField)
 			d.Changes = append(d.Changes, SchemaChange{
 				Type:      ChangeTypeAdded,
 				Kind:      ChangeKindField,
@@ -470,6 +471,8 @@ func isBreakingDecoratorAddition(decName string, value any) bool {
 		return true
 	case DecMinItems, DecMaxItems:
 		return true
+	case DecFormats, DecMaxSize, DecPrecision:
+		return true
 	default:
 		return false
 	}
@@ -516,9 +519,33 @@ func isBreakingDecoratorChange(decName string, from, to any) bool {
 		fromMin, ok1 := toInt64Value(from)
 		toMin, ok2 := toInt64Value(to)
 		return ok1 && ok2 && toMin > fromMin
+	case DecPattern:
+		return true
+	case DecFormats:
+		return hasRemovedValues(lowerStrings(from), lowerStrings(to))
+	case DecMaxSize, DecPrecision:
+		fromMax, ok1 := toInt64Value(from)
+		toMax, ok2 := toInt64Value(to)
+		return !ok1 || !ok2 || toMax < fromMax
 	default:
 		return false
 	}
+}
+
+func lowerStrings(v any) []string {
+	switch val := v.(type) {
+	case string:
+		return []string{strings.ToLower(val)}
+	case []any:
+		out := make([]string, 0, len(val))
+		for _, item := range val {
+			if s, ok := item.(string); ok {
+				out = append(out, strings.ToLower(s))
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 func toInt64Value(v any) (int64, bool) {
