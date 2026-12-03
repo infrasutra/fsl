@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/infrasutra/fsl/parser"
@@ -728,4 +729,66 @@ func TestServer_RecoversFromHandlerPanic(t *testing.T) {
 	assert.JSONEq(t, "7", string(*msgs[0].ID))
 	require.NotNil(t, msgs[0].Error)
 	assert.Equal(t, -32603, msgs[0].Error.Code)
+}
+
+func TestDocument_UTF16Conversion(t *testing.T) {
+	doc := newDoc("ö—🚀x")
+	toUTF16 := []struct{ byteCol, want int }{{0, 0}, {2, 1}, {5, 2}, {9, 4}, {10, 5}, {12, 7}, {-1, -1}}
+	for _, tt := range toUTF16 {
+		assert.Equal(t, tt.want, doc.toUTF16(Position{Character: tt.byteCol}).Character, "byte column %d", tt.byteCol)
+	}
+	fromUTF16 := []struct{ units, want int }{{0, 0}, {1, 2}, {2, 5}, {3, 9}, {4, 9}, {5, 10}, {99, 10}, {-1, 0}}
+	for _, tt := range fromUTF16 {
+		assert.Equal(t, tt.want, doc.fromUTF16(Position{Character: tt.units}).Character, "utf-16 column %d", tt.units)
+	}
+}
+
+func TestHandler_UTF16Positions(t *testing.T) {
+	const uri = "untitled:unicode"
+	handler := NewHandler(&Server{documents: NewDocumentStore()})
+	handler.server.GetDocuments().Open(uri, "type Page {\n  body: JSON @label(\"Inhalt — Blöcke 🚀\") @slices(hero: Hero)\n}\n\ntype Hero { heading: String! @label(\"ö—🚀\") }", 1)
+	doc := TextDocumentIdentifier{URI: uri}
+	onUsage := TextDocumentPositionParams{TextDocument: doc, Position: Position{Line: 1, Character: 57}}
+
+	hover, err := handler.handleHover(mustJSON(t, onUsage))
+	require.NoError(t, err)
+	require.NotNil(t, hover.(*Hover))
+	assert.Contains(t, hover.(*Hover).Contents.Value, "## Hero")
+
+	edit, err := handler.handleRename(mustJSON(t, RenameParams{TextDocumentPositionParams: onUsage, NewName: "Banner"}))
+	require.NoError(t, err)
+	require.NotNil(t, edit.(*WorkspaceEdit))
+	assert.Equal(t, []TextEdit{{Range: span(1, 56, 60), NewText: "Banner"}, {Range: span(4, 5, 9), NewText: "Banner"}}, edit.(*WorkspaceEdit).Changes[uri])
+
+	result, err := handler.handleDocumentSymbol(mustJSON(t, DocumentSymbolParams{TextDocument: doc}))
+	require.NoError(t, err)
+	symbols := result.([]DocumentSymbol)
+	require.Len(t, symbols, 2)
+	require.Len(t, symbols[0].Children, 1)
+	assert.Equal(t, Position{Line: 1, Character: 61}, symbols[0].Children[0].Range.End)
+	assert.Equal(t, Position{Line: 4, Character: 45}, symbols[1].Range.End)
+
+	result, err = handler.handleFormatting(mustJSON(t, DocumentFormattingParams{TextDocument: doc}))
+	require.NoError(t, err)
+	edits := result.([]TextEdit)
+	require.Len(t, edits, 1)
+	assert.Equal(t, Position{Line: 4, Character: 45}, edits[0].Range.End)
+}
+
+func TestServer_DiagnosticsUseUTF16(t *testing.T) {
+	in := frameMessages(t, map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"textDocument": map[string]any{"uri": "untitled:x", "languageId": "fsl", "version": 1, "text": "type Page { title: String @label(\"ö—🚀\") author: Missing }\n"}}})
+	var out bytes.Buffer
+	require.NoError(t, NewServer(in, &out).Run(context.Background()))
+
+	msgs := readMessages(t, &out)
+	require.Len(t, msgs, 1)
+	var params PublishDiagnosticsParams
+	require.NoError(t, json.Unmarshal(msgs[0].Params, &params))
+	var ranges []Range
+	for _, d := range params.Diagnostics {
+		if strings.Contains(d.Message, "unknown type") {
+			ranges = append(ranges, d.Range)
+		}
+	}
+	assert.Equal(t, []Range{span(0, 49, 56)}, ranges)
 }
