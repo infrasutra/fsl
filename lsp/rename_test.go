@@ -200,3 +200,23 @@ func mustJSON(t *testing.T, v any) json.RawMessage {
 	require.NoError(t, err)
 	return data
 }
+
+func TestRename_SlicesTargetsQuotedOrBare(t *testing.T) {
+	doc := newDoc(`type Page {
+  body: JSON! @slices(hero: "Hero", cta: Hero) @label("Hero")
+}
+
+type Hero {
+  heading: String!
+}
+`)
+
+	edit := GetRename(doc, Position{Line: 4, Character: 6}, "Banner")
+	require.NotNil(t, edit)
+
+	var got []Range
+	for _, e := range edit.Changes[doc.URI] {
+		got = append(got, e.Range)
+	}
+	assert.Equal(t, []Range{span(1, 29, 33), span(1, 41, 45), span(4, 5, 9)}, got)
+}

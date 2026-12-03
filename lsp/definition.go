@@ -118,8 +118,9 @@ func findIdentifiers(doc *Document, name string) []identifierMatch {
 	var matches []identifierMatch
 	lexer := parser.NewLexer(doc.Content)
 	var prev parser.TokenType
-	afterEnum, inEnum := false, false
-	for tok := lexer.NextToken(); tok.Type != parser.TokenEOF || tok.Literal != ""; prev, tok = tok.Type, lexer.NextToken() {
+	var prevLiteral string
+	afterEnum, inEnum, inSlices := false, false, false
+	for tok := lexer.NextToken(); tok.Type != parser.TokenEOF || tok.Literal != ""; prev, prevLiteral, tok = tok.Type, tok.Literal, lexer.NextToken() {
 		switch {
 		case inEnum:
 			inEnum = tok.Type != parser.TokenRBrace
@@ -127,6 +128,15 @@ func findIdentifiers(doc *Document, name string) []identifierMatch {
 			afterEnum = true
 		case tok.Type == parser.TokenLBrace:
 			inEnum, afterEnum = afterEnum, false
+		case tok.Type == parser.TokenLParen:
+			inSlices = prev == parser.TokenIdent && prevLiteral == parser.DecSlices
+		case tok.Type == parser.TokenRParen:
+			inSlices = false
+		case tok.Type == parser.TokenString && inSlices && tok.Literal == name:
+			start := Position{Line: tok.Line - 1, Character: tok.Column}
+			matches = append(matches, identifierMatch{
+				rng: Range{Start: start, End: Position{Line: start.Line, Character: start.Character + len(name)}},
+			})
 		case tok.Type == parser.TokenIdent && tok.Literal == name:
 			start := Position{Line: tok.Line - 1, Character: tok.Column - 1}
 			matches = append(matches, identifierMatch{
