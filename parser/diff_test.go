@@ -7,8 +7,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// helpers to build test fixtures
-
 func makeField(name, typ string, required, array bool, decorators map[string]any) CompiledField {
 	if decorators == nil {
 		decorators = map[string]any{}
@@ -34,8 +32,6 @@ func makeSchema(checksum string, fields []CompiledField, enums []CompiledEnum, r
 	}
 }
 
-// ── checksum shortcut ──────────────────────────────────────────────────────
-
 func TestDiffSchemas_SameChecksum_NoChanges(t *testing.T) {
 	from := makeSchema("abc123", nil, nil, nil)
 	to := makeSchema("abc123", nil, nil, nil)
@@ -43,8 +39,6 @@ func TestDiffSchemas_SameChecksum_NoChanges(t *testing.T) {
 	assert.Empty(t, diff.Changes)
 	assert.False(t, diff.HasBreaking)
 }
-
-// ── field added ────────────────────────────────────────────────────────────
 
 func TestDiffSchemas_FieldAdded_Optional_NonBreaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{makeField("title", "String", true, false, nil)}, nil, nil)
@@ -69,7 +63,7 @@ func TestDiffSchemas_FieldAdded_RequiredNoDefault_Breaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{makeField("title", "String", true, false, nil)}, nil, nil)
 	to := makeSchema("b", []CompiledField{
 		makeField("title", "String", true, false, nil),
-		makeField("slug", "String", true, false, nil), // required, no @default
+		makeField("slug", "String", true, false, nil),
 	}, nil, nil)
 	diff := DiffSchemas(from, to)
 	var added *SchemaChange
@@ -98,8 +92,6 @@ func TestDiffSchemas_FieldAdded_RequiredWithDefault_NonBreaking(t *testing.T) {
 	assert.False(t, added.Breaking)
 }
 
-// ── field removed ──────────────────────────────────────────────────────────
-
 func TestDiffSchemas_FieldRemoved_AlwaysBreaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{
 		makeField("title", "String", true, false, nil),
@@ -118,8 +110,6 @@ func TestDiffSchemas_FieldRemoved_AlwaysBreaking(t *testing.T) {
 	assert.True(t, diff.HasBreaking)
 }
 
-// ── field type changed ─────────────────────────────────────────────────────
-
 func TestDiffSchemas_FieldTypeChanged_AlwaysBreaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{makeField("count", "String", false, false, nil)}, nil, nil)
 	to := makeSchema("b", []CompiledField{makeField("count", "Int", false, false, nil)}, nil, nil)
@@ -134,8 +124,6 @@ func TestDiffSchemas_FieldTypeChanged_AlwaysBreaking(t *testing.T) {
 	assert.True(t, typeChange.Breaking)
 	assert.True(t, diff.HasBreaking)
 }
-
-// ── required changed ───────────────────────────────────────────────────────
 
 func TestDiffSchemas_RequiredChanged_OptionalToRequired_Breaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{makeField("title", "String", false, false, nil)}, nil, nil)
@@ -165,8 +153,6 @@ func TestDiffSchemas_RequiredChanged_RequiredToOptional_NonBreaking(t *testing.T
 	assert.False(t, change.Breaking)
 }
 
-// ── array changed ──────────────────────────────────────────────────────────
-
 func TestDiffSchemas_ArrayChanged_AlwaysBreaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{makeField("tags", "String", false, false, nil)}, nil, nil)
 	to := makeSchema("b", []CompiledField{makeField("tags", "String", false, true, nil)}, nil, nil)
@@ -180,8 +166,6 @@ func TestDiffSchemas_ArrayChanged_AlwaysBreaking(t *testing.T) {
 	assert.NotNil(t, change)
 	assert.True(t, change.Breaking)
 }
-
-// ── decorators ─────────────────────────────────────────────────────────────
 
 func TestDiffSchemas_DecoratorAdded_Required_Breaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{makeField("email", "String", false, false, nil)}, nil, nil)
@@ -281,8 +265,6 @@ func TestDiffSchemas_DecoratorModified_MinLength_Increased_Breaking(t *testing.T
 	assert.True(t, change.Breaking)
 }
 
-// ── inline enum ────────────────────────────────────────────────────────────
-
 func TestDiffSchemas_InlineEnum_ValueRemoved_Breaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{{Name: "status", Type: "String", InlineEnum: []string{"draft", "published", "archived"}}}, nil, nil)
 	to := makeSchema("b", []CompiledField{{Name: "status", Type: "String", InlineEnum: []string{"draft", "published"}}}, nil, nil)
@@ -310,8 +292,6 @@ func TestDiffSchemas_InlineEnum_ValueAdded_NonBreaking(t *testing.T) {
 	assert.NotNil(t, change)
 	assert.False(t, change.Breaking)
 }
-
-// ── enum ───────────────────────────────────────────────────────────────────
 
 func TestDiffSchemas_EnumAdded_NonBreaking(t *testing.T) {
 	from := makeSchema("a", nil, nil, nil)
@@ -369,8 +349,6 @@ func TestDiffSchemas_EnumValuesChanged_ValueAdded_NonBreaking(t *testing.T) {
 	assert.False(t, change.Breaking)
 }
 
-// ── relations ──────────────────────────────────────────────────────────────
-
 func TestDiffSchemas_RelationAdded_NonBreaking(t *testing.T) {
 	from := makeSchema("a", nil, nil, nil)
 	to := makeSchema("b", nil, nil, []CompiledRelation{{FieldName: "author", TargetType: "Author"}})
@@ -398,8 +376,6 @@ func TestDiffSchemas_RelationRemoved_Breaking(t *testing.T) {
 	assert.NotNil(t, change)
 	assert.True(t, change.Breaking)
 }
-
-// ── type-level: singleton / collection ────────────────────────────────────
 
 func TestDiffSchemas_SingletonChanged_TrueToFalse_Breaking(t *testing.T) {
 	from := &CompiledSchema{Checksum: "a", Singleton: true}
@@ -443,8 +419,6 @@ func TestDiffSchemas_CollectionNameChanged_NonBreaking(t *testing.T) {
 	assert.False(t, change.Breaking)
 }
 
-// ── HasBreaking summary flag ───────────────────────────────────────────────
-
 func TestDiffSchemas_HasBreaking_FalseWhenNoBreaking(t *testing.T) {
 	from := makeSchema("a", nil, []CompiledEnum{{Name: "Status", Values: []string{"draft"}}}, nil)
 	to := makeSchema("b", nil, []CompiledEnum{{Name: "Status", Values: []string{"draft", "published"}}}, nil)
@@ -454,12 +428,10 @@ func TestDiffSchemas_HasBreaking_FalseWhenNoBreaking(t *testing.T) {
 
 func TestDiffSchemas_HasBreaking_TrueWhenAnyBreaking(t *testing.T) {
 	from := makeSchema("a", []CompiledField{makeField("title", "String", false, false, nil)}, nil, nil)
-	to := makeSchema("b", nil, nil, nil) // field removed
+	to := makeSchema("b", nil, nil, nil)
 	diff := DiffSchemas(from, to)
 	assert.True(t, diff.HasBreaking)
 }
-
-// ── helper: equalStringSlices ─────────────────────────────────────────────
 
 func TestEqualStringSlices(t *testing.T) {
 	assert.True(t, equalStringSlices(nil, nil))
@@ -470,16 +442,12 @@ func TestEqualStringSlices(t *testing.T) {
 	assert.False(t, equalStringSlices([]string{"a"}, []string{"a", "b"}))
 }
 
-// ── helper: hasRemovedValues ───────────────────────────────────────────────
-
 func TestHasRemovedValues(t *testing.T) {
-	assert.False(t, hasRemovedValues([]string{"a", "b"}, []string{"a", "b", "c"})) // only added
-	assert.True(t, hasRemovedValues([]string{"a", "b", "c"}, []string{"a", "b"}))  // c removed
-	assert.False(t, hasRemovedValues(nil, []string{"a"}))                          // nothing from → nothing removed
-	assert.True(t, hasRemovedValues([]string{"a"}, nil))                           // a removed
+	assert.False(t, hasRemovedValues([]string{"a", "b"}, []string{"a", "b", "c"}))
+	assert.True(t, hasRemovedValues([]string{"a", "b", "c"}, []string{"a", "b"}))
+	assert.False(t, hasRemovedValues(nil, []string{"a"}))
+	assert.True(t, hasRemovedValues([]string{"a"}, nil))
 }
-
-// ── helper: hasDefault ────────────────────────────────────────────────────
 
 func TestHasDefault(t *testing.T) {
 	withDefault := makeField("status", "String", true, false, map[string]any{DecDefault: "draft"})
@@ -487,8 +455,6 @@ func TestHasDefault(t *testing.T) {
 	assert.True(t, hasDefault(&withDefault))
 	assert.False(t, hasDefault(&withoutDefault))
 }
-
-// ── Summary / metadata ────────────────────────────────────────────────────
 
 func TestDiffSchemas_VersionsAndChecksums(t *testing.T) {
 	from := &CompiledSchema{Version: 1, Checksum: "aaa"}

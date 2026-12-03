@@ -163,7 +163,6 @@ type Event {
 	assert.False(t, photoReadonly)
 }
 
-// mustParse is a test helper that parses FSL and returns the schema, failing the test on error.
 func mustParse(t *testing.T, input string) *Schema {
 	t.Helper()
 	result := ParseWithDiagnostics(input)

@@ -7,9 +7,9 @@ import (
 
 type Lexer struct {
 	input        string
-	position     int  // current position in input (current char)
-	readPosition int  // current reading position in input (after current char)
-	ch           byte // current char
+	position     int
+	readPosition int
+	ch           byte
 	line         int
 	column       int
 	sawComment   bool
@@ -27,7 +27,7 @@ func NewLexer(input string) *Lexer {
 
 func (l *Lexer) readChar() {
 	if l.readPosition >= len(l.input) {
-		l.ch = 0 // EOF
+		l.ch = 0
 	} else {
 		l.ch = l.input[l.readPosition]
 	}
@@ -123,13 +123,11 @@ func (l *Lexer) NextToken() Token {
 
 func (l *Lexer) skipWhitespaceAndComments() {
 	for {
-		// Skip whitespace
 		if l.ch == ' ' || l.ch == '\t' || l.ch == '\n' || l.ch == '\r' {
 			l.readChar()
 			continue
 		}
 
-		// Skip line comments
 		if l.ch == '/' && l.peekChar() == '/' {
 			l.sawComment = true
 			for l.ch != '\n' && l.ch != 0 {
@@ -138,18 +136,17 @@ func (l *Lexer) skipWhitespaceAndComments() {
 			continue
 		}
 
-		// Skip block comments
 		if l.ch == '/' && l.peekChar() == '*' {
 			l.sawComment = true
-			l.readChar() // consume /
-			l.readChar() // consume *
+			l.readChar()
+			l.readChar()
 			for {
 				if l.ch == 0 {
 					break
 				}
 				if l.ch == '*' && l.peekChar() == '/' {
-					l.readChar() // consume *
-					l.readChar() // consume /
+					l.readChar()
+					l.readChar()
 					break
 				}
 				l.readChar()
@@ -187,16 +184,16 @@ func (l *Lexer) readNumber() string {
 }
 
 func (l *Lexer) readString() string {
-	l.readChar() // consume opening "
+	l.readChar()
 	position := l.position
 	for l.ch != '"' && l.ch != 0 {
 		if l.ch == '\\' && l.peekChar() == '"' {
-			l.readChar() // consume \
+			l.readChar()
 		}
 		l.readChar()
 	}
 	str := l.input[position:l.position]
-	l.readChar() // consume closing "
+	l.readChar()
 	return str
 }
 
