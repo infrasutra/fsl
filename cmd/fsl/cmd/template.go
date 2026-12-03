@@ -157,7 +157,7 @@ func runTemplateValidate(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		fmt.Printf("\033[31m✗\033[0m Template validation failed:\n")
 		fmt.Printf("  %v\n", err)
-		return nil
+		return fmt.Errorf("template validation failed")
 	}
 
 	fmt.Printf("\033[32m✓\033[0m Template '%s' is valid\n", t.Name)

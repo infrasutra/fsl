@@ -5,8 +5,6 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"os/signal"
-	"syscall"
 
 	"github.com/infrasutra/fsl/lsp"
 	"github.com/spf13/cobra"
@@ -45,29 +43,13 @@ func init() {
 }
 
 func runLSP(cmd *cobra.Command, args []string) error {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	sigChan := make(chan os.Signal, 1)
-	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	go func() {
-		<-sigChan
-		cancel()
-	}()
-
 	if lspSocket != "" {
-		return runSocketServer(ctx, lspSocket)
+		return runSocketServer(lspSocket)
 	}
-
-	return runStdioServer(ctx)
+	return lsp.NewServer(os.Stdin, os.Stdout).Run(context.Background())
 }
 
-func runStdioServer(ctx context.Context) error {
-	server := lsp.NewServer(os.Stdin, os.Stdout)
-	return server.Run(ctx)
-}
-
-func runSocketServer(ctx context.Context, addr string) error {
+func runSocketServer(addr string) error {
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
 		return fmt.Errorf("failed to listen on %s: %w", addr, err)
@@ -77,21 +59,14 @@ func runSocketServer(ctx context.Context, addr string) error {
 	fmt.Fprintf(os.Stderr, "FSL LSP server listening on %s\n", addr)
 
 	for {
-		select {
-		case <-ctx.Done():
-			return nil
-		default:
-		}
-
 		conn, err := listener.Accept()
 		if err != nil {
-			continue
+			return fmt.Errorf("failed to accept connection: %w", err)
 		}
 
 		go func(c net.Conn) {
 			defer c.Close()
-			server := lsp.NewServer(c, c)
-			server.Run(context.Background())
+			lsp.NewServer(c, c).Run(context.Background())
 		}(conn)
 	}
 }

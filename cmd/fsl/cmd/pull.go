@@ -69,21 +69,30 @@ func runPull(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create output directory %s: %w", outputDir, err)
 	}
 
-	downloaded := 0
+	root, err := os.OpenRoot(outputDir)
+	if err != nil {
+		return fmt.Errorf("failed to open output directory %s: %w", outputDir, err)
+	}
+	defer root.Close()
+
+	downloaded, failed := 0, 0
 	for _, schema := range schemas {
 		filename := schemaFilename(schema)
-		filePath := filepath.Join(outputDir, filename)
 
-		if err := os.WriteFile(filePath, []byte(schema.Content), 0o644); err != nil {
+		if err := root.WriteFile(filename, []byte(schema.Content), 0o644); err != nil {
 			fmt.Printf("\033[31m✗\033[0m %s — write failed: %v\n", filename, err)
+			failed++
 			continue
 		}
 
-		fmt.Printf("\033[32m✓\033[0m %s\n", filePath)
+		fmt.Printf("\033[32m✓\033[0m %s\n", filepath.Join(outputDir, filename))
 		downloaded++
 	}
 
 	fmt.Println()
+	if failed > 0 {
+		return fmt.Errorf("pull completed with errors: %d downloaded, %d failed", downloaded, failed)
+	}
 	fmt.Printf("\033[32mPull complete:\033[0m %d schema(s) downloaded to %s\n", downloaded, outputDir)
 	return nil
 }
