@@ -138,6 +138,15 @@ func (s *Server) writeMessage(msg *JSONRPCMessage) error {
 }
 
 func (s *Server) handleMessage(msg *JSONRPCMessage) {
+	defer func() {
+		if r := recover(); r != nil && msg.ID != nil {
+			s.writeMessage(&JSONRPCMessage{
+				JSONRPC: "2.0",
+				ID:      msg.ID,
+				Error:   &JSONRPCError{Code: -32603, Message: fmt.Sprintf("internal error: %v", r)},
+			})
+		}
+	}()
 	response := s.handler.Handle(msg)
 	if response != nil {
 		s.writeMessage(response)

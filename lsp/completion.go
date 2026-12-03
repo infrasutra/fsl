@@ -239,16 +239,14 @@ var typeDecorators = []CompletionItem{
 
 // GetCompletions returns completion items for a position
 func GetCompletions(doc *Document, pos Position) *CompletionList {
+	pos = doc.clampPosition(pos)
 	line := doc.GetLine(pos.Line)
 	if line == "" {
 		return &CompletionList{Items: typeKeywords}
 	}
 
 	// Get context before cursor
-	prefix := ""
-	if pos.Character <= len(line) {
-		prefix = strings.TrimSpace(line[:pos.Character])
-	}
+	prefix := strings.TrimSpace(line[:pos.Character])
 
 	items := []CompletionItem{}
 
@@ -296,9 +294,6 @@ func GetCompletions(doc *Document, pos Position) *CompletionList {
 }
 
 func isInsideRelationDecorator(line string, pos Position) bool {
-	if pos.Character > len(line) {
-		return false
-	}
 	prefix := line[:pos.Character]
 	idx := strings.LastIndex(prefix, "@relation(")
 	if idx == -1 {
@@ -320,11 +315,8 @@ func isAtTypeLevel(doc *Document, pos Position) bool {
 	}
 
 	// Also check current line up to cursor
-	line := doc.GetLine(pos.Line)
-	if pos.Character <= len(line) {
-		partial := line[:pos.Character]
-		braceCount += strings.Count(partial, "{") - strings.Count(partial, "}")
-	}
+	partial := doc.GetLine(pos.Line)[:pos.Character]
+	braceCount += strings.Count(partial, "{") - strings.Count(partial, "}")
 
 	return braceCount == 0
 }
