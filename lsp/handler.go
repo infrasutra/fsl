@@ -307,7 +307,7 @@ func (h *Handler) handleReferences(params json.RawMessage) (interface{}, error) 
 		return []Location{}, nil
 	}
 
-	return GetReferences(doc, p.Position, p.Context.IncludeDeclaration), nil
+	return referencesIn(doc, p.Position, p.Context.IncludeDeclaration, h.schemaDocuments(doc)), nil
 }
 
 func (h *Handler) handlePrepareRename(params json.RawMessage) (interface{}, error) {
@@ -321,7 +321,7 @@ func (h *Handler) handlePrepareRename(params json.RawMessage) (interface{}, erro
 		return nil, nil
 	}
 
-	return GetPrepareRename(doc, p.Position), nil
+	return prepareRenameIn(doc, p.Position, h.schemaDocuments(doc)), nil
 }
 
 func (h *Handler) handleRename(params json.RawMessage) (interface{}, error) {
@@ -335,7 +335,13 @@ func (h *Handler) handleRename(params json.RawMessage) (interface{}, error) {
 		return nil, nil
 	}
 
-	return GetRename(doc, p.Position, p.NewName), nil
+	return renameIn(doc, p.Position, p.NewName, h.schemaDocuments(doc)), nil
+}
+
+func (h *Handler) schemaDocuments(doc *Document) []*Document {
+	docs := schemaDirectoryDocuments(doc, h.server.GetDocuments().All())
+	sort.Slice(docs, func(i, j int) bool { return docs[i].URI < docs[j].URI })
+	return docs
 }
 
 func (h *Handler) publishDiagnostics(uri string) {

@@ -19,78 +19,58 @@ type WorkspaceEdit struct {
 
 // GetPrepareRename checks if a symbol at the given position can be renamed
 func GetPrepareRename(doc *Document, pos Position) *PrepareRenameResult {
+	return prepareRenameIn(doc, pos, []*Document{doc})
+}
+
+func prepareRenameIn(doc *Document, pos Position, docs []*Document) *PrepareRenameResult {
 	word := doc.GetWordAt(pos)
-	if word == "" {
+	if !declaresTypeOrEnum(docs, word) {
 		return nil
 	}
-
-	schema := doc.GetSchema()
-	if schema == nil {
-		return nil
-	}
-
-	// Only allow renaming type and enum names
-	for _, t := range schema.Types {
-		if t.Name == word {
-			r := doc.GetWordRange(pos)
-			return &PrepareRenameResult{Range: r, Placeholder: word}
-		}
-	}
-
-	for _, e := range schema.Enums {
-		if e.Name == word {
-			r := doc.GetWordRange(pos)
-			return &PrepareRenameResult{Range: r, Placeholder: word}
-		}
-	}
-
-	return nil
+	return &PrepareRenameResult{Range: doc.GetWordRange(pos), Placeholder: word}
 }
 
 // GetRename computes workspace edits to rename a symbol
 func GetRename(doc *Document, pos Position, newName string) *WorkspaceEdit {
+	return renameIn(doc, pos, newName, []*Document{doc})
+}
+
+func renameIn(doc *Document, pos Position, newName string, docs []*Document) *WorkspaceEdit {
 	word := doc.GetWordAt(pos)
-	if word == "" {
+	if !declaresTypeOrEnum(docs, word) {
 		return nil
 	}
 
-	schema := doc.GetSchema()
-	if schema == nil {
-		return nil
-	}
-
-	// Verify it's a renameable symbol
-	isRenameable := false
-	for _, t := range schema.Types {
-		if t.Name == word {
-			isRenameable = true
-			break
+	changes := map[string][]TextEdit{}
+	for _, d := range docs {
+		if edits := findRenameEdits(d, word, newName); len(edits) > 0 {
+			changes[d.URI] = edits
 		}
 	}
-	if !isRenameable {
+	if len(changes) == 0 {
+		return nil
+	}
+	return &WorkspaceEdit{Changes: changes}
+}
+
+func declaresTypeOrEnum(docs []*Document, name string) bool {
+	for _, d := range docs {
+		schema := d.GetSchema()
+		if schema == nil {
+			continue
+		}
+		for _, t := range schema.Types {
+			if t.Name == name {
+				return true
+			}
+		}
 		for _, e := range schema.Enums {
-			if e.Name == word {
-				isRenameable = true
-				break
+			if e.Name == name {
+				return true
 			}
 		}
 	}
-
-	if !isRenameable {
-		return nil
-	}
-
-	// Find all occurrences in the document and replace them
-	edits := findRenameEdits(doc, word, newName)
-	if len(edits) == 0 {
-		return nil
-	}
-
-	return &WorkspaceEdit{
-		Changes: map[string][]TextEdit{
-			doc.URI: edits,
-		},
-	}
+	return false
 }
 
 // findRenameEdits finds all occurrences of oldName and creates text edits to replace with newName
