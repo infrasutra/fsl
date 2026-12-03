@@ -438,6 +438,18 @@ func (g *Generator) generateSliceSupportTypes(schema *parser.CompiledSchema) str
 	}
 
 	emittedComponents := map[string]bool{}
+	emitUnion := func(field *parser.CompiledField) {
+		unionTypeName := g.sliceUnionTypeName(schema, field)
+		if emittedComponents[unionTypeName] {
+			return
+		}
+		emittedComponents[unionTypeName] = true
+		buf.WriteString(fmt.Sprintf("type %s struct {\n", unionTypeName))
+		buf.WriteString("\tType string `json:\"type\"`\n")
+		buf.WriteString("\tVariation *string `json:\"variation,omitempty\"`\n")
+		buf.WriteString("\tData map[string]any `json:\"data\"`\n")
+		buf.WriteString("}\n\n")
+	}
 
 	for _, field := range schema.Fields {
 		if len(field.Slices) == 0 {
@@ -459,7 +471,7 @@ func (g *Generator) generateSliceSupportTypes(schema *parser.CompiledSchema) str
 			buf.WriteString(fmt.Sprintf("type %s struct {\n", componentTypeName))
 			for _, componentField := range component.Fields {
 				fieldName := ToPascalCase(componentField.Name)
-				fieldType := g.mapFieldType(schema, &componentField, false, false, false)
+				fieldType := g.mapFieldType(schema, &componentField, false, false, true)
 				tag := "`json:\"" + componentField.Name
 				if !componentField.Required && !componentField.ArrayReq {
 					tag += ",omitempty"
@@ -468,14 +480,14 @@ func (g *Generator) generateSliceSupportTypes(schema *parser.CompiledSchema) str
 				buf.WriteString(fmt.Sprintf("\t%s %s %s\n", fieldName, fieldType, tag))
 			}
 			buf.WriteString("}\n\n")
+			for i := range component.Fields {
+				if len(component.Fields[i].Slices) > 0 {
+					emitUnion(&component.Fields[i])
+				}
+			}
 		}
 
-		unionTypeName := g.sliceUnionTypeName(schema, &field)
-		buf.WriteString(fmt.Sprintf("type %s struct {\n", unionTypeName))
-		buf.WriteString("\tType string `json:\"type\"`\n")
-		buf.WriteString("\tVariation *string `json:\"variation,omitempty\"`\n")
-		buf.WriteString("\tData map[string]any `json:\"data\"`\n")
-		buf.WriteString("}\n\n")
+		emitUnion(&field)
 	}
 
 	return buf.String()

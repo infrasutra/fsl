@@ -1,12 +1,34 @@
 package gosdk
 
 import (
+	"go/ast"
+	"go/importer"
+	goparser "go/parser"
+	"go/token"
+	"go/types"
 	"strings"
 	"testing"
 
 	"github.com/infrasutra/fsl/parser"
 	"github.com/infrasutra/fsl/sdk"
 )
+
+func typeCheck(t *testing.T, files map[string]string) {
+	t.Helper()
+	fset := token.NewFileSet()
+	var parsed []*ast.File
+	for name, src := range files {
+		file, err := goparser.ParseFile(fset, name, src, 0)
+		if err != nil {
+			t.Fatalf("parse %s: %v", name, err)
+		}
+		parsed = append(parsed, file)
+	}
+	conf := types.Config{Importer: importer.Default()}
+	if _, err := conf.Check("client", fset, parsed, nil); err != nil {
+		t.Fatalf("generated code does not type-check: %v", err)
+	}
+}
 
 func sampleSchema() *parser.CompiledSchema {
 	return &parser.CompiledSchema{
@@ -146,6 +168,59 @@ func TestGenerateTypedSlices(t *testing.T) {
 		if !strings.Contains(models, check) {
 			t.Fatalf("models.go missing expected content: %q", check)
 		}
+	}
+}
+
+func TestGenerateSliceComponentsCompile(t *testing.T) {
+	tests := []struct {
+		name       string
+		components []parser.CompiledComponent
+		want       string
+	}{
+		{
+			name: "inline enum",
+			components: []parser.CompiledComponent{{
+				Name:   "Banner",
+				Fields: []parser.CompiledField{{Name: "align", Type: "Enum", InlineEnum: []string{"left", "center"}}},
+			}},
+			want: "Align *string `json:\"align,omitempty\"`",
+		},
+		{
+			name: "nested slices",
+			components: []parser.CompiledComponent{
+				{
+					Name: "Banner",
+					Fields: []parser.CompiledField{{
+						Name: "questions", Type: parser.TypeJSON, Required: true,
+						Slices: []parser.CompiledSliceType{{Type: "question", Schema: "Question"}},
+					}},
+				},
+				{Name: "Question", Fields: []parser.CompiledField{{Name: "answer", Type: parser.TypeText, Required: true}}},
+			},
+			want: "type LandingQuestionsSlice struct {",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			schema := &parser.CompiledSchema{
+				Name:  "Landing",
+				ApiID: "landing",
+				Fields: []parser.CompiledField{{
+					Name: "sections", Type: parser.TypeJSON, Required: true,
+					Slices: []parser.CompiledSliceType{{Type: "banner", Schema: "Banner"}},
+				}},
+				Components: tt.components,
+			}
+			generated, err := New().Generate([]*parser.CompiledSchema{schema}, sdk.GeneratorConfig{TargetAPI: "content", PackageName: "client"})
+			if err != nil {
+				t.Fatalf("Generate: %v", err)
+			}
+			models := generated.Files["models.go"]
+			if !strings.Contains(models, tt.want) {
+				t.Fatalf("models.go missing %q", tt.want)
+			}
+			typeCheck(t, generated.Files)
+		})
 	}
 }
 
