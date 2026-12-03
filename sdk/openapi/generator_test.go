@@ -152,3 +152,53 @@ func TestGenerateJSONSchemaExport(t *testing.T) {
 		t.Fatalf("expected nullable optional fields to use anyOf in JSON Schema")
 	}
 }
+
+func TestGenerateRequiredAndNullable(t *testing.T) {
+	tests := []struct {
+		name     string
+		field    parser.CompiledField
+		required bool
+	}{
+		{"T", parser.CompiledField{}, false},
+		{"T!", parser.CompiledField{Required: true}, true},
+		{"[T]", parser.CompiledField{Array: true}, false},
+		{"[T!]", parser.CompiledField{Array: true, Required: true}, false},
+		{"[T]!", parser.CompiledField{Array: true, ArrayReq: true}, true},
+		{"[T!]!", parser.CompiledField{Array: true, Required: true, ArrayReq: true}, true},
+	}
+	for _, format := range []string{formatOpenAPI, formatJSONSchema} {
+		for _, tt := range tests {
+			t.Run(format+"/"+tt.name, func(t *testing.T) {
+				field := tt.field
+				field.Name, field.Type = "value", parser.TypeString
+				schema := &parser.CompiledSchema{Name: "Post", ApiID: "post", Fields: []parser.CompiledField{field}}
+				output, err := New().Generate([]*parser.CompiledSchema{schema}, sdk.GeneratorConfig{ExportFormat: format})
+				if err != nil {
+					t.Fatalf("Generate: %v", err)
+				}
+				var doc struct {
+					Defs       map[string]map[string]any `json:"$defs"`
+					Components struct {
+						Schemas map[string]map[string]any `json:"schemas"`
+					} `json:"components"`
+				}
+				if err := json.Unmarshal([]byte(output.Files[output.EntryPoint]), &doc); err != nil {
+					t.Fatalf("unmarshal: %v", err)
+				}
+				post := doc.Defs["Post"]
+				if format == formatOpenAPI {
+					post = doc.Components.Schemas["Post"]
+				}
+				required, _ := post["required"].([]any)
+				if got := len(required) == 1; got != tt.required {
+					t.Fatalf("required = %v, want %v", got, tt.required)
+				}
+				value := post["properties"].(map[string]any)["value"].(map[string]any)
+				_, anyOf := value["anyOf"]
+				if nullable := value["nullable"] == true || anyOf; nullable == tt.required {
+					t.Fatalf("nullable = %v, want %v", nullable, !tt.required)
+				}
+			})
+		}
+	}
+}

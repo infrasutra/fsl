@@ -161,7 +161,7 @@ func (g *Generator) objectSchema(parentSchemaName string, fields []parser.Compil
 		fieldSchema := g.fieldSchema(parentSchemaName, &field, enums, openapi)
 		properties[field.Name] = fieldSchema
 
-		if field.Required || (field.Array && field.ArrayReq) {
+		if isRequired(&field) {
 			required = append(required, field.Name)
 		}
 	}
@@ -216,11 +216,15 @@ func (g *Generator) fieldSchema(parentSchemaName string, field *parser.CompiledF
 
 	g.applyDecorators(base, field)
 
-	if !field.Required && !field.ArrayReq {
+	if !isRequired(field) {
 		base = nullableSchema(base, openapi)
 	}
 
 	return base
+}
+
+func isRequired(field *parser.CompiledField) bool {
+	return field.Array && field.ArrayReq || !field.Array && field.Required
 }
 
 func (g *Generator) primitiveSchema(field *parser.CompiledField, openapi bool) map[string]any {
