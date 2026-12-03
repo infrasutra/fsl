@@ -102,3 +102,47 @@ func TestFindRenameEdits_WholeWord(t *testing.T) {
 		assert.Equal(t, "Article", e.NewText)
 	}
 }
+
+func span(line, start, end int) Range {
+	return Range{Start: Position{Line: line, Character: start}, End: Position{Line: line, Character: end}}
+}
+
+func TestRenameAndReferences_SkipStringsCommentsAndEnumValues(t *testing.T) {
+	doc := newDoc(`@description("Hero banner")
+type Hero {
+  heading: String! @label("Hero")
+}
+
+// Hero blocks
+enum Block {
+  Hero
+  Text
+}
+
+type Page {
+	hero: Hero @relation
+  block: Block
+}
+`)
+	declaration, usage := span(1, 5, 9), span(12, 7, 11)
+	pos := Position{Line: 1, Character: 6}
+
+	edit := GetRename(doc, pos, "Banner")
+	require.NotNil(t, edit)
+	assert.Equal(t, []TextEdit{{Range: declaration, NewText: "Banner"}, {Range: usage, NewText: "Banner"}}, edit.Changes[doc.URI])
+
+	tests := []struct {
+		includeDeclaration bool
+		want               []Range
+	}{
+		{true, []Range{declaration, usage}},
+		{false, []Range{usage}},
+	}
+	for _, tt := range tests {
+		var got []Range
+		for _, loc := range GetReferences(doc, pos, tt.includeDeclaration) {
+			got = append(got, loc.Range)
+		}
+		assert.Equal(t, tt.want, got, "includeDeclaration=%v", tt.includeDeclaration)
+	}
+}

@@ -564,12 +564,6 @@ func TestFormatDecoratorArg(t *testing.T) {
 	assert.Equal(t, "true", formatDecoratorArg(true))
 }
 
-func TestIsWholeWord(t *testing.T) {
-	assert.True(t, isWholeWord("type Article {", 5, 7))
-	assert.True(t, isWholeWord("Article", 0, 7))
-	assert.False(t, isWholeWord("ArticleList", 0, 7))
-}
-
 func TestIsTypeDeclaration(t *testing.T) {
 	assert.True(t, isTypeDeclaration("type Article {", "Article"))
 	assert.True(t, isTypeDeclaration("  type Article {", "Article"))
