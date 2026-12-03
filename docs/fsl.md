@@ -224,6 +224,7 @@ Each takes one non-empty string. They are kept in the compiled field's decorator
 ### General Flags
 
 - `@hidden`
+- `@readonly`: editors see the field but can't change it; the value is set through the API, for example by a sync from another system. The parser only records it in the compiled field's decorators: the CMS enforces it.
 
 ## Type-Level Decorators
 

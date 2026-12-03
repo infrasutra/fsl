@@ -162,6 +162,12 @@ var fieldDecorators = []CompletionItem{
 		InsertText: "@hidden",
 	},
 	{
+		Label:      "@readonly",
+		Kind:       CompletionKindProperty,
+		Detail:     "Editors can't change it; set through the API",
+		InsertText: "@readonly",
+	},
+	{
 		Label:            "@label",
 		Kind:             CompletionKindProperty,
 		Detail:           "Custom display label",

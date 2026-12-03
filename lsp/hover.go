@@ -44,6 +44,7 @@ var decoratorDocumentation = map[string]string{
 	"minItems":    "Minimum array length.\n\n**Usage:** `@minItems(1)`",
 	"maxItems":    "Maximum array length.\n\n**Usage:** `@maxItems(10)`",
 	"hidden":      "Hide field from API responses.\n\n**Usage:** `@hidden`",
+	"readonly":    "Shown to editors but not editable by them; the value is set through the API (for example by a sync from another system).\n\n**Usage:** `@readonly`",
 	"label":       "Custom display label for UI.\n\n**Usage:** `@label(\"Display Name\")`",
 	"help":        "Help text or tooltip.\n\n**Usage:** `@help(\"Enter your full name\")`",
 	"placeholder": "Input placeholder text.\n\n**Usage:** `@placeholder(\"Enter value...\")`",
