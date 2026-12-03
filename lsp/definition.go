@@ -2,6 +2,8 @@ package lsp
 
 import (
 	"strings"
+
+	"github.com/infrasutra/fsl/parser"
 )
 
 // GetDefinition returns the definition location for a symbol
@@ -126,55 +128,41 @@ func findEnumDefinition(doc *Document, enumName string) *Location {
 
 func findTypeReferences(doc *Document, typeName string, includeDeclaration bool) []Location {
 	var locations []Location
-
-	for i, line := range doc.Lines {
-		// Find all occurrences of the type name
-		idx := 0
-		for {
-			pos := strings.Index(line[idx:], typeName)
-			if pos == -1 {
-				break
-			}
-			actualPos := idx + pos
-
-			// Check if it's a whole word
-			if isWholeWord(line, actualPos, len(typeName)) {
-				isDeclaration := isTypeDeclaration(line, typeName)
-				if includeDeclaration || !isDeclaration {
-					locations = append(locations, Location{
-						URI: doc.URI,
-						Range: Range{
-							Start: Position{Line: i, Character: actualPos},
-							End:   Position{Line: i, Character: actualPos + len(typeName)},
-						},
-					})
-				}
-			}
-
-			idx = actualPos + len(typeName)
+	for _, match := range findIdentifiers(doc, typeName) {
+		if includeDeclaration || !match.declaration {
+			locations = append(locations, Location{URI: doc.URI, Range: match.rng})
 		}
 	}
-
 	return locations
 }
 
-func isWholeWord(line string, pos, length int) bool {
-	// Check character before
-	if pos > 0 {
-		c := line[pos-1]
-		if isWordChar(c) {
-			return false
+type identifierMatch struct {
+	rng         Range
+	declaration bool
+}
+
+func findIdentifiers(doc *Document, name string) []identifierMatch {
+	var matches []identifierMatch
+	lexer := parser.NewLexer(doc.Content)
+	var prev parser.TokenType
+	afterEnum, inEnum := false, false
+	for tok := lexer.NextToken(); tok.Type != parser.TokenEOF || tok.Literal != ""; prev, tok = tok.Type, lexer.NextToken() {
+		switch {
+		case inEnum:
+			inEnum = tok.Type != parser.TokenRBrace
+		case tok.Type == parser.TokenEnumKeyword:
+			afterEnum = true
+		case tok.Type == parser.TokenLBrace:
+			inEnum, afterEnum = afterEnum, false
+		case tok.Type == parser.TokenIdent && tok.Literal == name:
+			start := Position{Line: tok.Line - 1, Character: tok.Column - 1}
+			matches = append(matches, identifierMatch{
+				rng:         Range{Start: start, End: Position{Line: start.Line, Character: start.Character + len(name)}},
+				declaration: prev == parser.TokenTypeKeyword || prev == parser.TokenEnumKeyword,
+			})
 		}
 	}
-	// Check character after
-	end := pos + length
-	if end < len(line) {
-		c := line[end]
-		if isWordChar(c) {
-			return false
-		}
-	}
-	return true
+	return matches
 }
 
 func isTypeDeclaration(line, typeName string) bool {

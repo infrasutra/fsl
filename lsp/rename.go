@@ -1,7 +1,5 @@
 package lsp
 
-import "strings"
-
 // PrepareRenameResult represents the result of a prepare rename request
 type PrepareRenameResult struct {
 	Range       Range  `json:"range"`
@@ -98,29 +96,8 @@ func GetRename(doc *Document, pos Position, newName string) *WorkspaceEdit {
 // findRenameEdits finds all occurrences of oldName and creates text edits to replace with newName
 func findRenameEdits(doc *Document, oldName, newName string) []TextEdit {
 	var edits []TextEdit
-
-	for i, line := range doc.Lines {
-		idx := 0
-		for {
-			pos := strings.Index(line[idx:], oldName)
-			if pos == -1 {
-				break
-			}
-			actualPos := idx + pos
-
-			if isWholeWord(line, actualPos, len(oldName)) {
-				edits = append(edits, TextEdit{
-					Range: Range{
-						Start: Position{Line: i, Character: actualPos},
-						End:   Position{Line: i, Character: actualPos + len(oldName)},
-					},
-					NewText: newName,
-				})
-			}
-
-			idx = actualPos + len(oldName)
-		}
+	for _, match := range findIdentifiers(doc, oldName) {
+		edits = append(edits, TextEdit{Range: match.rng, NewText: newName})
 	}
-
 	return edits
 }
