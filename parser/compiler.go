@@ -158,7 +158,7 @@ func CompileWithOptions(schema *Schema, name, apiID string, singleton bool, opts
 				FieldName:  field.Name,
 				TargetType: field.Type,
 				IsArray:    field.Array,
-				IsRequired: field.Required || field.ArrayReq,
+				IsRequired: field.Array && field.ArrayReq || !field.Array && field.Required,
 			}
 
 			if args, ok := field.Decorators[DecRelation].(map[string]any); ok {
@@ -226,58 +226,23 @@ func ComputeChecksum(cs *CompiledSchema) string {
 	return hex.EncodeToString(hash[:])
 }
 
-// CompileMultiple compiles multiple type definitions into separate schemas
-// This is for future use when we support multiple content models in one file
+// CompileMultiple compiles each type definition in the schema into its own CompiledSchema.
 func CompileMultiple(schema *Schema, baseApiID string, singleton bool) ([]*CompiledSchema, error) {
 	if len(schema.Types) == 0 {
 		return nil, fmt.Errorf("schema must have at least one type definition")
 	}
 
 	compiled := make([]*CompiledSchema, 0, len(schema.Types))
-
-	typeIndex := make(map[string]*TypeDef, len(schema.Types))
-	for i := range schema.Types {
-		typeIndex[schema.Types[i].Name] = &schema.Types[i]
-	}
-
 	for i, typeDef := range schema.Types {
-
 		apiID := fmt.Sprintf("%s_%d", baseApiID, i)
 		if baseApiID == "" {
 			apiID = fmt.Sprintf("type_%d", i)
 		}
 
-		cs := &CompiledSchema{
-			Name:       typeDef.Name,
-			ApiID:      apiID,
-			Singleton:  singleton,
-			Fields:     make([]CompiledField, 0, len(typeDef.Fields)),
-			Components: []CompiledComponent{},
-			Version:    1,
-		}
-
-		componentTargets := make(map[string]bool)
-		for _, field := range typeDef.Fields {
-			compiledField, err := compileField(field)
-			if err != nil {
-				return nil, fmt.Errorf("failed to compile field '%s' in type '%s': %w", field.Name, typeDef.Name, err)
-			}
-
-			for _, sliceType := range compiledField.Slices {
-				componentTargets[sliceType.Schema] = true
-			}
-
-			cs.Fields = append(cs.Fields, compiledField)
-		}
-
-		components, err := compileSliceComponents(componentTargets, typeIndex, nil)
+		cs, err := CompileWithOptions(schema, typeDef.Name, apiID, singleton, Options{})
 		if err != nil {
-			return nil, fmt.Errorf("failed to compile slice components for type '%s': %w", typeDef.Name, err)
+			return nil, fmt.Errorf("failed to compile type '%s': %w", typeDef.Name, err)
 		}
-		cs.Components = components
-
-		cs.Checksum = ComputeChecksum(cs)
-
 		compiled = append(compiled, cs)
 	}
 
