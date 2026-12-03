@@ -27,6 +27,9 @@ func NewParser(lexer *Lexer) *Parser {
 func (p *Parser) nextToken() {
 	p.curTok = p.peekTok
 	p.peekTok = p.lexer.NextToken()
+	if p.curTok.Type == TokenEOF && p.curTok.Literal != "" {
+		p.error(fmt.Sprintf("unexpected character %q", p.curTok.Literal))
+	}
 }
 
 func (p *Parser) ParseSchema() (*Schema, error) {
@@ -55,7 +58,7 @@ func (p *Parser) ParseSchema() (*Schema, error) {
 	}
 
 	if len(p.errors) > 0 {
-		return nil, fmt.Errorf("parse errors: %s", strings.Join(p.errors, "; "))
+		return nil, fmt.Errorf("%s", strings.Join(p.errors, "; "))
 	}
 
 	return schema, nil
@@ -359,6 +362,9 @@ func (p *Parser) parseDecoratorArg() (any, error) {
 		p.nextToken()
 		if p.curTok.Type == TokenColon {
 			p.nextToken()
+			if p.curTok.Type == TokenIdent && p.peekTok.Type == TokenColon {
+				return nil, p.error("nested named arguments are not supported")
+			}
 			value, err := p.parseDecoratorArg()
 			if err != nil {
 				return nil, err
