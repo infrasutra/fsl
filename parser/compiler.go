@@ -19,8 +19,8 @@ type CompiledSchema struct {
 	Icon        string              `json:"icon,omitempty"`        // Lucide icon name from @icon
 	Description string              `json:"description,omitempty"` // Schema description from @description
 	Fields      []CompiledField     `json:"fields"`
-	Relations   []CompiledRelation  `json:"relations,omitempty"`  // Phase 2: relation metadata
-	Enums       []CompiledEnum      `json:"enums,omitempty"`      // Phase 2: named enums used
+	Relations   []CompiledRelation  `json:"relations,omitempty"`  // Relation metadata
+	Enums       []CompiledEnum      `json:"enums,omitempty"`      // Named enums used
 	Components  []CompiledComponent `json:"components,omitempty"` // Typed component models used by @slices fields
 	Version     int                 `json:"version"`
 	Checksum    string              `json:"checksum"`
@@ -34,7 +34,6 @@ type CompiledField struct {
 	ArrayReq   bool           `json:"arrayRequired,omitempty"`
 	Decorators map[string]any `json:"decorators,omitempty"`
 
-	// Phase 2 fields
 	InlineEnum []string            `json:"inlineEnum,omitempty"` // Inline enum values
 	IsRelation bool                `json:"isRelation,omitempty"` // True if field is a relation
 	RelationTo string              `json:"relationTo,omitempty"` // Target type for relations
