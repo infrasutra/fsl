@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// buildCLI builds the fsl binary for testing and returns the path
 func buildCLI(t *testing.T) string {
 	t.Helper()
 	binary := filepath.Join(t.TempDir(), "fsl")
@@ -75,7 +74,6 @@ func TestCLI_FormatCheck(t *testing.T) {
 func TestCLI_ValidateValid(t *testing.T) {
 	bin := buildCLI(t)
 
-	// Create a valid .fsl file
 	dir := t.TempDir()
 	fslFile := filepath.Join(dir, "test.fsl")
 	err := os.WriteFile(fslFile, []byte(`type Post {
@@ -166,7 +164,6 @@ func TestCLI_Init(t *testing.T) {
 	out, err := exec.Command(bin, "init", projectDir).CombinedOutput()
 	require.NoError(t, err, "init should succeed: %s", string(out))
 
-	// Verify created files
 	assert.FileExists(t, filepath.Join(projectDir, ".fsl.yaml"))
 	assert.FileExists(t, filepath.Join(projectDir, "README.md"))
 	assert.DirExists(t, filepath.Join(projectDir, "schemas"))
@@ -194,13 +191,11 @@ func TestCLI_GenerateTypescript(t *testing.T) {
 	).CombinedOutput()
 	require.NoError(t, err, "generate should succeed: %s", string(out))
 
-	// Verify output directory has files
 	assert.DirExists(t, outDir)
 	entries, err := os.ReadDir(outDir)
 	require.NoError(t, err)
 	assert.NotEmpty(t, entries, "SDK output should contain files")
 
-	// At least one .ts file should exist
 	hasTS := false
 	for _, e := range entries {
 		if filepath.Ext(e.Name()) == ".ts" {
@@ -292,7 +287,5 @@ func TestCLI_MigrateCheck(t *testing.T) {
 	require.NoError(t, err)
 
 	out, _ := exec.Command(bin, "migrate", "check", "--schema", dir).CombinedOutput()
-	// May pass or fail depending on required fields without defaults
-	// Just verify it doesn't panic
 	assert.NotEmpty(t, string(out))
 }

@@ -31,20 +31,17 @@ func runInit(cmd *cobra.Command, args []string) error {
 		projectDir = args[0]
 	}
 
-	// Create project directory if it doesn't exist
 	if projectDir != "." {
 		if err := os.MkdirAll(projectDir, 0o755); err != nil {
 			return fmt.Errorf("failed to create project directory: %w", err)
 		}
 	}
 
-	// Create schemas directory
 	schemasDir := filepath.Join(projectDir, "schemas")
 	if err := os.MkdirAll(schemasDir, 0o755); err != nil {
 		return fmt.Errorf("failed to create schemas directory: %w", err)
 	}
 
-	// Create example schema
 	exampleSchema := `// Example blog post schema
 // Learn more: https://github.com/infrasutra/fsl/tree/main/docs
 
@@ -93,7 +90,6 @@ enum PostStatus {
 		return fmt.Errorf("failed to create example schema: %w", err)
 	}
 
-	// Create .fsl.yaml
 	configContent := `version: "1"
 
 # Workspace connection (optional - for remote sync)
@@ -118,7 +114,6 @@ output:
 		return fmt.Errorf("failed to create config file: %w", err)
 	}
 
-	// Create README.md
 	readmeContent := `# FSL Project
 
 This project uses [FSL](https://github.com/infrasutra/fsl) for schema-first modeling and tooling.
@@ -194,7 +189,6 @@ fsl lsp --stdio
 		return fmt.Errorf("failed to create README: %w", err)
 	}
 
-	// Create .gitignore
 	gitignoreContent := `# Generated files
 sdk/
 .fsl-state.json
@@ -205,7 +199,6 @@ sdk/
 		return fmt.Errorf("failed to create .gitignore: %w", err)
 	}
 
-	// Print success message
 	fmt.Printf("\033[32m✓\033[0m Created FSL project")
 	if projectDir != "." {
 		fmt.Printf(" in %s", projectDir)

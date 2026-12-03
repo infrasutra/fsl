@@ -32,7 +32,6 @@ func init() {
 	pullCmd.Flags().StringVar(&pullOutput, "output", "", "Directory to write downloaded schemas (defaults to configured schema directory)")
 }
 
-// schemaListItem represents one schema entry returned by GET /api/v1/schemas.
 type schemaListItem struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -66,7 +65,6 @@ func runPull(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
-	// Ensure output directory exists.
 	if err := os.MkdirAll(outputDir, 0o755); err != nil {
 		return fmt.Errorf("failed to create output directory %s: %w", outputDir, err)
 	}
@@ -90,8 +88,6 @@ func runPull(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// schemaFilename returns an .fsl filename for the given schema.
-// Prefers the slug field, then name, then the ID.
 func schemaFilename(s schemaListItem) string {
 	base := s.Slug
 	if base == "" {

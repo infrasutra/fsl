@@ -65,7 +65,6 @@ func init() {
 	keysCreateCmd.Flags().StringVar(&keysCreateScope, "scope", "read-only", "API key scope: admin, content, read-only")
 }
 
-// apiKey represents one API key entry returned by the server.
 type apiKey struct {
 	ID         string     `json:"id"`
 	Name       string     `json:"name"`
@@ -75,13 +74,11 @@ type apiKey struct {
 	LastUsedAt *time.Time `json:"lastUsedAt"`
 }
 
-// apiKeyCreateRequest is the payload for POST /api/v1/api-keys.
 type apiKeyCreateRequest struct {
 	Name  string `json:"name"`
 	Scope string `json:"scope"`
 }
 
-// apiKeyCreateResponse includes the plaintext key returned only at creation time.
 type apiKeyCreateResponse struct {
 	apiKey
 	Key string `json:"key"`
@@ -170,7 +167,6 @@ func runKeysRevoke(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// printKeysTable renders a simple aligned table of API keys.
 func printKeysTable(keys []apiKey) {
 	const (
 		colID       = 24
@@ -209,7 +205,6 @@ func printKeysTable(keys []apiKey) {
 	}
 }
 
-// truncate shortens s to at most n characters, appending "..." if truncated.
 func truncate(s string, n int) string {
 	runes := []rune(s)
 	if len(runes) <= n {

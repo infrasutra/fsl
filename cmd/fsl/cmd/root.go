@@ -9,7 +9,6 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// Version information (set at build time)
 var (
 	Version   = "dev"
 	BuildDate = "unknown"
@@ -67,7 +66,6 @@ Features:
 	Version: Version,
 }
 
-// Execute runs the root command
 func Execute() error {
 	return rootCmd.Execute()
 }
@@ -81,10 +79,8 @@ func init() {
 
 func initConfig() {
 	if cfgFile != "" {
-		// Use config file from the flag
 		loadConfig(cfgFile)
 	} else {
-		// Search for config file in current directory and parents
 		cwd, err := os.Getwd()
 		if err != nil {
 			return
@@ -130,12 +126,10 @@ func loadConfig(path string) {
 	}
 }
 
-// GetConfig returns the loaded configuration
 func GetConfig() *Config {
 	return config
 }
 
-// GetSchemaDirectory returns the configured schema directory or default
 func GetSchemaDirectory() string {
 	if config != nil && config.Schemas.Directory != "" {
 		return config.Schemas.Directory
