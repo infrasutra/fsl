@@ -349,5 +349,20 @@ func decoratorArgsToCanonicalValue(args []any) any {
 }
 
 func quoteRaw(s string) string {
-	return `"` + s + `"`
+	var b strings.Builder
+	b.WriteByte('"')
+	backslashes := 0
+	for i := 0; i < len(s); i++ {
+		if s[i] == '"' && backslashes%2 == 0 {
+			b.WriteByte('\\')
+		}
+		if s[i] == '\\' {
+			backslashes++
+		} else {
+			backslashes = 0
+		}
+		b.WriteByte(s[i])
+	}
+	b.WriteByte('"')
+	return b.String()
 }

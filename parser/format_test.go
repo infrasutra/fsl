@@ -74,3 +74,19 @@ func TestFormat_RefusesSourceWithComments(t *testing.T) {
 		})
 	}
 }
+
+func TestFormatSchema_EscapesBareQuotesFromCode(t *testing.T) {
+	schema := &Schema{Types: []TypeDef{{
+		Name:       "Post",
+		Decorators: []Decorator{{Name: DecDescription, Args: []any{`say "hi"`}}},
+		Fields:     []FieldDef{{Name: "title", Type: "String"}},
+	}}}
+
+	out := FormatSchema(schema)
+	assert.Contains(t, out, `@description("say \"hi\"")`)
+
+	reparsed, err := Parse(out)
+	require.NoError(t, err)
+	require.Len(t, reparsed.Types[0].Decorators, 1)
+	assert.Equal(t, []any{`say \"hi\"`}, reparsed.Types[0].Decorators[0].Args)
+}
