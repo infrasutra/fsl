@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-03
+
+### Removed
+
+- Homebrew formula publishing. Install from the GitHub release archives or with `go install github.com/infrasutra/fsl/cmd/fluxcms@latest`.
+
 ## [0.4.0] - 2026-12-03
 
 ### Added
