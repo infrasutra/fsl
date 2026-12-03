@@ -199,7 +199,6 @@ func TestParseAndCompile(t *testing.T) {
 		t.Error("expected non-empty checksum")
 	}
 
-	// Check fields
 	expectedFields := map[string]struct {
 		fieldType string
 		required  bool
@@ -282,12 +281,12 @@ func TestValidateData(t *testing.T) {
 			data: map[string]any{
 				"published": true,
 			},
-			wantErrors: 1, // missing title
+			wantErrors: 1,
 		},
 		{
 			name: "wrong type for field",
 			data: map[string]any{
-				"title":     123, // should be string
+				"title":     123,
 				"published": true,
 			},
 			wantErrors: 1,
@@ -312,7 +311,7 @@ func TestValidateData(t *testing.T) {
 			name: "integer must be whole number",
 			data: map[string]any{
 				"title":     "Hello",
-				"views":     float64(100.5), // should be integer
+				"views":     float64(100.5),
 				"published": true,
 			},
 			wantErrors: 1,
@@ -331,7 +330,7 @@ func TestValidateData(t *testing.T) {
 			data: map[string]any{
 				"title":     "Hello",
 				"published": true,
-				"tags":      "not-an-array", // should be array
+				"tags":      "not-an-array",
 			},
 			wantErrors: 1,
 		},
@@ -340,7 +339,7 @@ func TestValidateData(t *testing.T) {
 			data: map[string]any{
 				"title":     "Hello",
 				"published": true,
-				"tags":      []any{"valid", 123, "also-valid"}, // 123 should be string
+				"tags":      []any{"valid", 123, "also-valid"},
 			},
 			wantErrors: 1,
 		},
@@ -397,7 +396,7 @@ func TestValidateData_DateTime(t *testing.T) {
 			name: "invalid datetime format",
 			data: map[string]any{
 				"name":      "Event",
-				"startTime": "2024-01-15", // missing time component
+				"startTime": "2024-01-15",
 			},
 			wantErrors: 1,
 		},
@@ -405,7 +404,7 @@ func TestValidateData_DateTime(t *testing.T) {
 			name: "datetime not a string",
 			data: map[string]any{
 				"name":      "Event",
-				"startTime": 1705315800, // unix timestamp
+				"startTime": 1705315800,
 			},
 			wantErrors: 1,
 		},
@@ -682,12 +681,10 @@ func TestCompile_Checksum(t *testing.T) {
 		t.Fatalf("ParseAndCompile() error = %v", err)
 	}
 
-	// Same source should produce same checksum
 	if compiled1.Checksum != compiled2.Checksum {
 		t.Error("identical sources should produce identical checksums")
 	}
 
-	// Different source should produce different checksum
 	if compiled1.Checksum == compiled3.Checksum {
 		t.Error("different sources should produce different checksums")
 	}
@@ -818,14 +815,14 @@ func TestValidateData_RequiredArrays(t *testing.T) {
 				"title":      "Hello",
 				"categories": []any{"news"},
 			},
-			wantErrors: 1, // missing tags
+			wantErrors: 1,
 		},
 		{
 			name: "empty required array with required elements",
 			data: map[string]any{
 				"title":      "Hello",
 				"tags":       []any{},
-				"categories": []any{}, // Both fail - empty arrays with required elements
+				"categories": []any{},
 			},
 			wantErrors: 2,
 		},
