@@ -236,7 +236,7 @@ func (v *Validator) validateDecorator(fieldPath, fieldType string, field *FieldD
 			v.addError(fieldPath, fmt.Sprintf("@default value type does not match field type %s", fieldType))
 		}
 
-	case DecUnique, DecIndex, DecSearchable, DecHidden:
+	case DecUnique, DecIndex, DecSearchable, DecHidden, DecReadonly:
 
 	case DecRelation:
 

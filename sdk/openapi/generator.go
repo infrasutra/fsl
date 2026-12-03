@@ -369,6 +369,9 @@ func (g *Generator) applyDecorators(schema map[string]any, field *parser.Compile
 		schema["writeOnly"] = true
 		schema["x-fsl-hidden"] = true
 	}
+	if readonly, ok := field.Decorators[parser.DecReadonly].(bool); ok && readonly {
+		schema["x-fsl-readonly"] = true
+	}
 	if label, ok := field.Decorators[parser.DecLabel].(string); ok && label != "" {
 		schema["x-fsl-label"] = label
 	}

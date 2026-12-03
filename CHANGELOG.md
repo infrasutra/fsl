@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `@readonly` on fields: editors see the field but can't change it; the value is set through the API. Recorded in the compiled decorators as `readonly: true`, with `x-fsl-readonly` in the OpenAPI output. Enforcing it is up to the CMS.
+
 ## [0.3.1] - 2026-10-01
 
 ### Fixed

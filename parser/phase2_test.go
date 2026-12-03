@@ -303,6 +303,16 @@ func TestParse_NewDecorators(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			name: "readonly decorator",
+			source: `
+				type Event {
+					title: String! @readonly
+					photo: Image
+				}
+			`,
+			wantErr: false,
+		},
+		{
 			name: "hidden decorator",
 			source: `
 				type User {

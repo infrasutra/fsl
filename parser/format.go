@@ -26,6 +26,7 @@ var decoratorOrder = []string{
 	DecMaxSize,
 	DecPrecision,
 	DecHidden,
+	DecReadonly,
 	DecLabel,
 	DecHelp,
 	DecPlaceholder,

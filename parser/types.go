@@ -57,6 +57,7 @@ const (
 	DecMinItems  = "minItems"  // min array length
 	DecMaxItems  = "maxItems"  // max array length
 	DecHidden    = "hidden"    // hide from API
+	DecReadonly  = "readonly"  // shown to editors but not editable by them; set through the API
 
 	// Phase 2 type-level decorators
 	DecCollection = "collection" // custom collection name

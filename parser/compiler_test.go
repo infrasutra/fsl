@@ -147,6 +147,22 @@ type Post {
 	assert.True(t, hasUnique)
 }
 
+func TestCompile_ReadonlyDecorator(t *testing.T) {
+	schema := mustParse(t, `
+type Event {
+  title: String! @readonly
+  photo: Image
+}
+`)
+
+	compiled, err := Compile(schema, "Event", "event", false)
+	require.NoError(t, err)
+
+	assert.Equal(t, true, compiled.Fields[0].Decorators[DecReadonly])
+	_, photoReadonly := compiled.Fields[1].Decorators[DecReadonly]
+	assert.False(t, photoReadonly)
+}
+
 // mustParse is a test helper that parses FSL and returns the schema, failing the test on error.
 func mustParse(t *testing.T, input string) *Schema {
 	t.Helper()
