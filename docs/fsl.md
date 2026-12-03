@@ -296,6 +296,8 @@ Both comment styles are supported:
 - `// line comment`
 - `/* block comment */`
 
+`fsl format` and editor formatting leave a file with comments unchanged, because formatting would delete its comments.
+
 ## Runtime Data Shapes
 
 ### RichText Value

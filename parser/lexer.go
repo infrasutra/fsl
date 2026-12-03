@@ -12,6 +12,7 @@ type Lexer struct {
 	ch           byte // current char
 	line         int
 	column       int
+	sawComment   bool
 }
 
 func NewLexer(input string) *Lexer {
@@ -130,6 +131,7 @@ func (l *Lexer) skipWhitespaceAndComments() {
 
 		// Skip line comments
 		if l.ch == '/' && l.peekChar() == '/' {
+			l.sawComment = true
 			for l.ch != '\n' && l.ch != 0 {
 				l.readChar()
 			}
@@ -138,6 +140,7 @@ func (l *Lexer) skipWhitespaceAndComments() {
 
 		// Skip block comments
 		if l.ch == '/' && l.peekChar() == '*' {
+			l.sawComment = true
 			l.readChar() // consume /
 			l.readChar() // consume *
 			for {
