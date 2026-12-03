@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `fsl pull` writes only inside the output directory; a schema slug such as `../x` from the server, or a symlink in the output directory, can no longer make it write elsewhere.
+- Builds use Go 1.26.11 (pinned with `toolchain` in go.mod), which fixes the reachable standard-library vulnerabilities in net/http, crypto/tls and crypto/x509 that the 0.5.0 npm binaries were built with. Release workflow actions are pinned to commit SHAs.
+
+### Fixed
+
+- A character the lexer does not know (`#`, `;`, …) is a parse error. Before, everything after it was silently dropped, and `fsl format` deleted it from the file.
+- `fsl format` and editor formatting keep string literals as written (`@pattern("^\d{5}$")` was re-escaped on every run) and leave files with comments unchanged instead of deleting the comments. `parser.Format` returns `parser.ErrFormatComments` for them.
+- `DiffSchemas` and `fsl migrate check` report adding a required list (`[T]!`), changing `@pattern`, adding or narrowing `@formats`, and adding or lowering `@maxSize` or `@precision` as breaking; adding an optional `[T!]` list is not breaking.
+- `ValidateData` checks `@maxLength`, `@minLength`, `@pattern`, `@min`, `@max` and `@precision` on each element of a list, accepts `null` elements in `[T]` lists, counts string length in characters rather than bytes, and prints the number in `@min`/`@max` messages.
+- `CompileMultiple` compiles each type the same way `Compile` does, including enums, relations, icon, description and `@singleton`. A relation that is an optional `[T!]` list is compiled with `isRequired: false`.
+- Nested named decorator arguments (`@default(a: b: 1)`) are a parse error instead of unbounded recursion.
+- `fsl pull`, `fsl validate --format=json` and `fsl template validate` exit non-zero when they fail.
+- `fsl init` leaves existing files (`.fsl.yaml`, `README.md`, `.gitignore`, `schemas/example.fsl`) unchanged.
+- `fsl migrate` uses the same migrations directory whether `--schema` ends in a slash or not, so `migrate check` no longer misses breaking changes when the two forms are mixed.
+- `fsl seed` keeps large integers in JSON seed files exact.
+- `fsl lsp` exits on SIGINT and SIGTERM.
+- `fsl generate go` derives a valid Go package name from the output directory (`./pkg/flux-client` gives `package fluxclient`).
+- Language server: a position past the end of a line no longer crashes the server, and a failing request gets an error response instead of ending the process. Positions are converted between UTF-16 (what editors send) and bytes, so lines with non-ASCII text get correct diagnostics, symbols and renames. Rename and find references match type names only, not text inside strings, comments or enum values, and cover every `.fsl` file in the schema directory. On Windows, unopened files next to the open one are loaded.
+- Go SDK: sections with an inline enum or a nested `@slices` field compile.
+- Go and TypeScript SDKs: a type named `Document`, `Content` (or `Api` in TypeScript) no longer declares a type twice.
+- Python SDK: fields named after a Python keyword or an imported name (`from`, `class`, `date`, `datetime`, …) get a trailing `_` with the wire name as alias, and a named enum shared by several types is written once.
+- OpenAPI and JSON Schema: an optional `[T!]` list is no longer listed as required and is nullable.
+
 ## [0.5.0] - 2026-12-03
 
 ### Added
