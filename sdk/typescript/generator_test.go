@@ -1,6 +1,7 @@
 package typescript
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -194,6 +195,48 @@ func TestGenerateTypedSliceUnions(t *testing.T) {
 
 	if !strings.Contains(types, "slices?: PageSlicesSlice[] | null;") {
 		t.Fatalf("types.ts missing typed create/update input slice zone field")
+	}
+}
+
+func TestGenerateBuiltInTypeNameCollisions(t *testing.T) {
+	declaration := regexp.MustCompile(`export (?:type|interface) (\w+)`)
+	for _, names := range [][]string{{"Document"}, {"Content"}, {"Api"}, {"Document", "Content", "Api"}} {
+		for _, target := range []string{"content", "cms"} {
+			t.Run(strings.Join(names, "+")+"/"+target, func(t *testing.T) {
+				var schemas []*parser.CompiledSchema
+				for _, name := range names {
+					schemas = append(schemas, &parser.CompiledSchema{Name: name, ApiID: strings.ToLower(name), Fields: sampleSchema().Fields})
+				}
+				generated, err := New().Generate(schemas, sdk.GeneratorConfig{TargetAPI: target, IncludeClient: true, StrictNullChecks: true})
+				if err != nil {
+					t.Fatalf("Generate: %v", err)
+				}
+
+				declared := map[string]bool{}
+				for _, match := range declaration.FindAllStringSubmatch(generated.Files["types.ts"], -1) {
+					if declared[match[1]] {
+						t.Fatalf("types.ts declares %s twice", match[1])
+					}
+					declared[match[1]] = true
+				}
+
+				client := generated.Files["client.ts"]
+				_, imports, _ := strings.Cut(client, "import type {")
+				imports, _, _ = strings.Cut(imports, "} from './types'")
+				imported := map[string]bool{}
+				for _, name := range strings.FieldsFunc(imports, func(r rune) bool { return r == ',' || r == ' ' || r == '\n' }) {
+					if imported[name] || !declared[name] {
+						t.Fatalf("client.ts imports %s twice or without a declaration", name)
+					}
+					imported[name] = true
+				}
+				for _, generic := range []string{"Promise<ContentListResponse>", "Promise<ApiListResponse>"} {
+					if strings.Contains(client, generic) {
+						t.Fatalf("client.ts uses generic %s without a type argument", generic)
+					}
+				}
+			})
+		}
 	}
 }
 

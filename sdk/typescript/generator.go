@@ -3,6 +3,7 @@ package typescript
 import (
 	"bytes"
 	"fmt"
+	"slices"
 	"strings"
 	"text/template"
 	"time"
@@ -344,21 +345,59 @@ func (g *Generator) generateSchemaAliases(schema *parser.CompiledSchema) string 
 	var buf bytes.Buffer
 
 	typeName := ToPascalCase(schema.Name)
-
-	buf.WriteString(fmt.Sprintf("export type %sDocument = DocumentResponse<%s>;\n", typeName, typeName))
-	buf.WriteString(fmt.Sprintf("export type %sListResponse = DocumentListResponse;\n", typeName))
-	buf.WriteString(fmt.Sprintf("export type %sContentItem = ContentItem<%s>;\n", typeName, typeName))
-	buf.WriteString(fmt.Sprintf("export type %sContentListResponse = ContentListResponse<%s>;\n", typeName, typeName))
+	aliases := [][2]string{
+		{typeName + "Document", "DocumentResponse<" + typeName + ">"},
+		{typeName + "ListResponse", "DocumentListResponse"},
+		{typeName + "ContentItem", "ContentItem<" + typeName + ">"},
+		{typeName + "ContentListResponse", "ContentListResponse<" + typeName + ">"},
+	}
+	for _, alias := range aliases {
+		if !builtInTypeNames[alias[0]] {
+			buf.WriteString(fmt.Sprintf("export type %s = %s;\n", alias[0], alias[1]))
+		}
+	}
 
 	return buf.String()
 }
 
+var builtInTypeNames = map[string]bool{
+	"ImageAsset":           true,
+	"FileAsset":            true,
+	"RichTextMark":         true,
+	"RichTextBlock":        true,
+	"DocumentReference":    true,
+	"RelationValue":        true,
+	"ApiResponse":          true,
+	"ApiListResponse":      true,
+	"SchemaRef":            true,
+	"PaginationInfo":       true,
+	"UserRef":              true,
+	"DocumentResponse":     true,
+	"DocumentListItem":     true,
+	"DocumentListResponse": true,
+	"ContentItem":          true,
+	"ContentListResponse":  true,
+	"ContentListOptions":   true,
+}
+
+func listResponseTypeName(schemaName string) string {
+	if name := ToPascalCase(schemaName) + "ListResponse"; !builtInTypeNames[name] {
+		return name
+	}
+	return "DocumentListResponse"
+}
+
 func (g *Generator) generateClient(schemas []*parser.CompiledSchema, config sdk.GeneratorConfig) (string, error) {
 	funcs := template.FuncMap{
-		"pascal": ToPascalCase,
-		"camel":  ToCamelCase,
-		"lower":  strings.ToLower,
+		"pascal":       ToPascalCase,
+		"camel":        ToCamelCase,
+		"lower":        strings.ToLower,
+		"listResponse": listResponseTypeName,
 	}
+
+	importDocumentListResponse := config.TargetAPI == "cms" && slices.ContainsFunc(schemas, func(schema *parser.CompiledSchema) bool {
+		return listResponseTypeName(schema.Name) == "DocumentListResponse"
+	})
 
 	tmpl, err := template.New("client").Funcs(funcs).Parse(clientTemplate)
 	if err != nil {
@@ -366,23 +405,25 @@ func (g *Generator) generateClient(schemas []*parser.CompiledSchema, config sdk.
 	}
 
 	data := struct {
-		BaseURL        string
-		WorkspaceID    string
-		ProjectID      string
-		WorkspaceAPIID string
-		TargetAPI      string
-		Client         string
-		Schemas        []*parser.CompiledSchema
-		Timestamp      string
+		BaseURL                    string
+		WorkspaceID                string
+		ProjectID                  string
+		WorkspaceAPIID             string
+		TargetAPI                  string
+		Client                     string
+		Schemas                    []*parser.CompiledSchema
+		Timestamp                  string
+		ImportDocumentListResponse bool
 	}{
-		BaseURL:        config.BaseURL,
-		WorkspaceID:    config.WorkspaceID,
-		ProjectID:      config.ProjectID,
-		WorkspaceAPIID: config.WorkspaceAPIID,
-		TargetAPI:      config.TargetAPI,
-		Client:         config.Client,
-		Schemas:        schemas,
-		Timestamp:      time.Now().UTC().Format(time.RFC3339),
+		BaseURL:                    config.BaseURL,
+		WorkspaceID:                config.WorkspaceID,
+		ProjectID:                  config.ProjectID,
+		WorkspaceAPIID:             config.WorkspaceAPIID,
+		TargetAPI:                  config.TargetAPI,
+		Client:                     config.Client,
+		Schemas:                    schemas,
+		Timestamp:                  time.Now().UTC().Format(time.RFC3339),
+		ImportDocumentListResponse: importDocumentListResponse,
 	}
 
 	var buf bytes.Buffer
@@ -422,11 +463,16 @@ import type {
   Update{{ .Name | pascal }}Input,
   {{ .Name | pascal }}Filter,
   {{ .Name | pascal }}Document,
-  {{ .Name | pascal }}ListResponse,
+{{- if ne (listResponse .Name) "DocumentListResponse" }}
+  {{ listResponse .Name }},
+{{- end }}
 {{- else }}
   {{ .Name | pascal }}ContentItem,
   {{ .Name | pascal }}ContentListResponse,
 {{- end }}
+{{- end }}
+{{- if .ImportDocumentListResponse }}
+  DocumentListResponse,
 {{- end }}
 {{- if ne .TargetAPI "cms" }}
   ContentListOptions,
@@ -543,7 +589,7 @@ export class FluxClient {
     get: (id: string): Promise<{{.Name | pascal}}Document> =>
       this.request('GET', ` + "`/api/v1/projects/${this.projectId}/documents/${id}`" + `),
 
-    list: (filter?: {{.Name | pascal}}Filter): Promise<{{.Name | pascal}}ListResponse> => {
+    list: (filter?: {{.Name | pascal}}Filter): Promise<{{listResponse .Name}}> => {
       const params = new URLSearchParams();
       if (filter?.limit) params.set('limit', String(filter.limit));
       if (filter?.offset) params.set('offset', String(filter.offset));

@@ -311,7 +311,7 @@ func (g *Generator) generateClient(schemas []*parser.CompiledSchema, config sdk.
 			buf.WriteString("\treturn &out, nil\n")
 			buf.WriteString("}\n\n")
 
-			buf.WriteString(fmt.Sprintf("func (c *FluxClient) List%s(ctx context.Context, filter *%sFilter) (*%sListResponse, error) {\n", typeName, typeName, typeName))
+			buf.WriteString(fmt.Sprintf("func (c *FluxClient) List%s(ctx context.Context, filter *%sFilter) (*%s, error) {\n", typeName, typeName, listResponseTypeName(typeName)))
 			buf.WriteString("\tparams := url.Values{}\n")
 			buf.WriteString("\tif filter != nil {\n")
 			buf.WriteString("\t\tif filter.Limit != nil {\n\t\t\tparams.Set(\"limit\", fmt.Sprintf(\"%d\", *filter.Limit))\n\t\t}\n")
@@ -323,7 +323,7 @@ func (g *Generator) generateClient(schemas []*parser.CompiledSchema, config sdk.
 			buf.WriteString("\tif encoded := params.Encode(); encoded != \"\" {\n")
 			buf.WriteString("\t\tpath += \"?\" + encoded\n")
 			buf.WriteString("\t}\n")
-			buf.WriteString(fmt.Sprintf("\tvar out %sListResponse\n", typeName))
+			buf.WriteString(fmt.Sprintf("\tvar out %s\n", listResponseTypeName(typeName)))
 			buf.WriteString("\tif err := c.request(ctx, http.MethodGet, path, nil, &out); err != nil {\n")
 			buf.WriteString("\t\treturn nil, err\n")
 			buf.WriteString("\t}\n")
@@ -581,12 +581,40 @@ func (g *Generator) generateSchemaAliases(schema *parser.CompiledSchema) string 
 	var buf bytes.Buffer
 
 	typeName := ToPascalCase(schema.Name)
-	buf.WriteString(fmt.Sprintf("type %sDocument = DocumentResponse[%s]\n", typeName, typeName))
-	buf.WriteString(fmt.Sprintf("type %sListResponse = DocumentListResponse\n", typeName))
-	buf.WriteString(fmt.Sprintf("type %sContentItem = ContentItem[%s]\n", typeName, typeName))
-	buf.WriteString(fmt.Sprintf("type %sContentListResponse = ContentListResponse[%s]\n", typeName, typeName))
+	aliases := [][2]string{
+		{typeName + "Document", "DocumentResponse[" + typeName + "]"},
+		{typeName + "ListResponse", "DocumentListResponse"},
+		{typeName + "ContentItem", "ContentItem[" + typeName + "]"},
+		{typeName + "ContentListResponse", "ContentListResponse[" + typeName + "]"},
+	}
+	for _, alias := range aliases {
+		if !builtInTypeNames[alias[0]] {
+			buf.WriteString(fmt.Sprintf("type %s = %s\n", alias[0], alias[1]))
+		}
+	}
 
 	return buf.String()
+}
+
+var builtInTypeNames = map[string]bool{
+	"ImageAsset":           true,
+	"FileAsset":            true,
+	"RichTextBlock":        true,
+	"SchemaRef":            true,
+	"PaginationInfo":       true,
+	"UserRef":              true,
+	"DocumentResponse":     true,
+	"DocumentListItem":     true,
+	"DocumentListResponse": true,
+	"ContentItem":          true,
+	"ContentListResponse":  true,
+}
+
+func listResponseTypeName(typeName string) string {
+	if name := typeName + "ListResponse"; !builtInTypeNames[name] {
+		return name
+	}
+	return "DocumentListResponse"
 }
 
 func (g *Generator) mapFieldType(schema *parser.CompiledSchema, field *parser.CompiledField, inputMode, forceOptional, component bool) string {

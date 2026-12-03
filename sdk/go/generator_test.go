@@ -224,6 +224,26 @@ func TestGenerateSliceComponentsCompile(t *testing.T) {
 	}
 }
 
+func TestGenerateBuiltInTypeNameCollisions(t *testing.T) {
+	for _, name := range []string{"Document", "Content"} {
+		for _, target := range []string{"content", "cms"} {
+			t.Run(name+"/"+target, func(t *testing.T) {
+				schema := &parser.CompiledSchema{
+					Name:     name,
+					ApiID:    strings.ToLower(name),
+					SchemaID: "11111111-1111-1111-1111-111111111111",
+					Fields:   []parser.CompiledField{{Name: "title", Type: parser.TypeString, Required: true}},
+				}
+				generated, err := New().Generate([]*parser.CompiledSchema{schema}, sdk.GeneratorConfig{TargetAPI: target, PackageName: "client", IncludeClient: true})
+				if err != nil {
+					t.Fatalf("Generate: %v", err)
+				}
+				typeCheck(t, generated.Files)
+			})
+		}
+	}
+}
+
 func TestGenerateSharedEnumOnce(t *testing.T) {
 	page := func(name string) *parser.CompiledSchema {
 		return &parser.CompiledSchema{Name: name, ApiID: strings.ToLower(name), Enums: []parser.CompiledEnum{{Name: "Tone", Values: []string{"calm", "bold"}}}}
