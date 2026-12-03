@@ -2,6 +2,8 @@ module github.com/infrasutra/fsl
 
 go 1.26
 
+toolchain go1.26.11
+
 tool (
 	honnef.co/go/tools/cmd/staticcheck
 	mvdan.cc/gofumpt
