@@ -17,6 +17,7 @@ func TestFindConfigFile(t *testing.T) {
 	}{
 		{name: "prefers .fsl.yaml over .fsl.yml", files: []string{".fsl.yaml", ".fsl.yml"}, want: ".fsl.yaml"},
 		{name: "prefers .fsl.yml over legacy .fluxcms.yaml", files: []string{".fsl.yml", ".fluxcms.yaml"}, want: ".fsl.yml"},
+		{name: "prefers legacy .fluxcms.yaml over .fluxcms.yml", files: []string{".fluxcms.yaml", ".fluxcms.yml"}, want: ".fluxcms.yaml"},
 		{name: "falls back to legacy .fluxcms.yml", files: []string{".fluxcms.yml"}, want: ".fluxcms.yml"},
 	}
 
