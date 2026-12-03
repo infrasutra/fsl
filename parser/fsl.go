@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // DiagnosticSeverity represents the severity level of a diagnostic
@@ -313,8 +314,14 @@ func validateFieldValue(fieldName string, value any, field *CompiledField, schem
 		errors = append(errors, validateArrayDecorators(fieldName, arr, field)...)
 
 		for i, elem := range arr {
-			elemErrors := validatePrimitiveValue(fmt.Sprintf("%s[%d]", fieldName, i), elem, field.Type, field, schema)
-			errors = append(errors, elemErrors...)
+			if elem == nil && !field.Required {
+				continue
+			}
+			elemName := fmt.Sprintf("%s[%d]", fieldName, i)
+			errors = append(errors, validatePrimitiveValue(elemName, elem, field.Type, field, schema)...)
+			if elem != nil {
+				errors = append(errors, validateDecorators(elemName, elem, field)...)
+			}
 		}
 
 		return errors
@@ -808,7 +815,7 @@ func validateDecorators(fieldName string, value any, field *CompiledField) []Val
 		case DecMaxLength:
 			if str, ok := value.(string); ok {
 				if maxLen, ok := toInt64(decoratorValue); ok {
-					if int64(len(str)) > maxLen {
+					if int64(utf8.RuneCountInString(str)) > maxLen {
 						errors = append(errors, ValidationError{
 							Field:   fieldName,
 							Message: fmt.Sprintf("length exceeds maximum of %d", maxLen),
@@ -820,7 +827,7 @@ func validateDecorators(fieldName string, value any, field *CompiledField) []Val
 		case DecMinLength:
 			if str, ok := value.(string); ok {
 				if minLen, ok := toInt64(decoratorValue); ok {
-					if int64(len(str)) < minLen {
+					if int64(utf8.RuneCountInString(str)) < minLen {
 						errors = append(errors, ValidationError{
 							Field:   fieldName,
 							Message: fmt.Sprintf("length is less than minimum of %d", minLen),
@@ -835,7 +842,7 @@ func validateDecorators(fieldName string, value any, field *CompiledField) []Val
 					if *num < *minVal {
 						errors = append(errors, ValidationError{
 							Field:   fieldName,
-							Message: fmt.Sprintf("value is less than minimum of %v", minVal),
+							Message: fmt.Sprintf("value is less than minimum of %v", *minVal),
 						})
 					}
 				}
@@ -847,7 +854,7 @@ func validateDecorators(fieldName string, value any, field *CompiledField) []Val
 					if *num > *maxVal {
 						errors = append(errors, ValidationError{
 							Field:   fieldName,
-							Message: fmt.Sprintf("value exceeds maximum of %v", maxVal),
+							Message: fmt.Sprintf("value exceeds maximum of %v", *maxVal),
 						})
 					}
 				}

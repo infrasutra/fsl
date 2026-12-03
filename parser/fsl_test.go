@@ -1,7 +1,11 @@
 package parser
 
 import (
+	"strings"
 	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestParse_BasicTypes(t *testing.T) {
@@ -855,5 +859,41 @@ func TestValidateDataDescribesValuesInPlainWords(t *testing.T) {
 	}
 	if messages["count"] != "value must be an integer, got text" {
 		t.Errorf("count: %q", messages["count"])
+	}
+}
+
+func TestValidateData_ListElementsAndLengths(t *testing.T) {
+	tests := []struct {
+		name    string
+		field   string
+		data    map[string]any
+		wantErr string
+	}{
+		{"null allowed in [String]", `tags: [String]`, map[string]any{"tags": []any{"a", nil}}, ""},
+		{"null rejected in [String!]", `tags: [String!]`, map[string]any{"tags": []any{"a", nil}}, "tags[1]"},
+		{"maxLength applies to elements", `tags: [String!]! @maxLength(3)`, map[string]any{"tags": []any{"abcdef"}}, "length exceeds maximum of 3"},
+		{"max applies to elements", `nums: [Int] @max(5)`, map[string]any{"nums": []any{float64(100)}}, "exceeds maximum of 5"},
+		{"maxLength counts characters", `name: String @maxLength(5)`, map[string]any{"name": "héllo"}, ""},
+		{"minLength counts characters", `name: String @minLength(5)`, map[string]any{"name": "héll"}, "less than minimum of 5"},
+		{"min message shows the number", `n: Int @min(10)`, map[string]any{"n": float64(1)}, "less than minimum of 10"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			schema, err := ParseAndCompile("type T {\n  "+tt.field+"\n}", "T", "t", false)
+			require.NoError(t, err)
+
+			errs := ValidateData(tt.data, schema)
+			if tt.wantErr == "" {
+				assert.Empty(t, errs)
+				return
+			}
+			require.NotEmpty(t, errs)
+			var messages []string
+			for _, e := range errs {
+				messages = append(messages, e.Field+": "+e.Message)
+			}
+			assert.Contains(t, strings.Join(messages, "\n"), tt.wantErr)
+		})
 	}
 }
