@@ -163,3 +163,28 @@ func TestGenerateSharedEnumOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestGeneratePackageNameIsValidGo(t *testing.T) {
+	tests := map[string]string{
+		"":            "client",
+		"client":      "client",
+		"flux-client": "fluxclient",
+		".":           "client",
+		"type":        "client",
+		"2fa":         "client",
+		"my_sdk":      "my_sdk",
+	}
+	for in, want := range tests {
+		t.Run(in, func(t *testing.T) {
+			generated, err := New().Generate([]*parser.CompiledSchema{sampleSchema()}, sdk.GeneratorConfig{PackageName: in})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for name, file := range generated.Files {
+				if !strings.Contains(file, "\npackage "+want+"\n") {
+					t.Errorf("%s: want package %s", name, want)
+				}
+			}
+		})
+	}
+}
