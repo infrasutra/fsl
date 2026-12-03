@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strings"
 )
@@ -357,11 +358,29 @@ func documentDirectory(uri string) string {
 }
 
 func documentPath(uri string) (string, bool) {
+	return uriToPath(uri, runtime.GOOS)
+}
+
+func uriToPath(uri, goos string) (string, bool) {
 	parsed, err := url.Parse(uri)
 	if err != nil || parsed.Scheme != "file" {
 		return "", false
 	}
-	return filepath.FromSlash(parsed.Path), true
+	path := parsed.Path
+	if goos != "windows" {
+		return path, true
+	}
+	if len(path) >= 3 && path[0] == '/' && path[2] == ':' {
+		path = path[1:]
+	}
+	return strings.ReplaceAll(path, "/", `\`), true
+}
+
+func pathToURI(path, goos string) string {
+	if goos == "windows" {
+		path = "/" + strings.ReplaceAll(path, `\`, "/")
+	}
+	return (&url.URL{Scheme: "file", Path: path}).String()
 }
 
 func schemaDirectoryDocuments(doc *Document, open []*Document) []*Document {
@@ -386,7 +405,7 @@ func schemaDirectoryDocuments(doc *Document, open []*Document) []*Document {
 			continue
 		}
 		if content, err := os.ReadFile(path); err == nil {
-			docs = append(docs, NewDocument((&url.URL{Scheme: "file", Path: filepath.ToSlash(path)}).String(), string(content), 0))
+			docs = append(docs, NewDocument(pathToURI(path, runtime.GOOS), string(content), 0))
 		}
 	}
 	return docs

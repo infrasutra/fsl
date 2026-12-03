@@ -7,9 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/infrasutra/fsl/parser"
@@ -613,13 +613,43 @@ func TestGetDiagnostics_SectionsFromAnotherFile(t *testing.T) {
 func TestSchemaDirectoryDocuments(t *testing.T) {
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "sections.fsl"), []byte("type Hero { heading: String! }"), 0o644))
-	uri := (&url.URL{Scheme: "file", Path: filepath.ToSlash(filepath.Join(dir, "landing.fsl"))}).String()
+	uri := pathToURI(filepath.Join(dir, "landing.fsl"), runtime.GOOS)
 	landing := NewDocument(uri, "type Landing {\n  sections: JSON! @slices(hero: Hero)\n}", 1)
 	elsewhere := NewDocument("file:///other/project/hero.fsl", "type Hero { title: String }", 1)
 
 	docs := schemaDirectoryDocuments(landing, []*Document{landing, elsewhere})
 	assert.Len(t, docs, 2)
 	assert.Empty(t, GetDiagnostics(landing, docs))
+}
+
+func TestURIPathConversion(t *testing.T) {
+	tests := []struct {
+		goos string
+		uri  string
+		path string
+	}{
+		{"windows", "file:///C:/s/a.fsl", `C:\s\a.fsl`},
+		{"windows", "file:///c%3A/My%20Schemas/a.fsl", `c:\My Schemas\a.fsl`},
+		{"linux", "file:///home/u/My%20Schemas/a.fsl", "/home/u/My Schemas/a.fsl"},
+		{"darwin", "file:///C:/s/a.fsl", "/C:/s/a.fsl"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.goos+" "+tt.uri, func(t *testing.T) {
+			path, ok := uriToPath(tt.uri, tt.goos)
+			require.True(t, ok)
+			assert.Equal(t, tt.path, path)
+			roundTrip, ok := uriToPath(pathToURI(path, tt.goos), tt.goos)
+			require.True(t, ok)
+			assert.Equal(t, tt.path, roundTrip)
+		})
+	}
+
+	assert.Equal(t, "file:///C:/s/b.fsl", pathToURI(`C:\s\b.fsl`, "windows"))
+	assert.Equal(t, "file:///C:/My%20Schemas/b.fsl", pathToURI(`C:\My Schemas\b.fsl`, "windows"))
+	assert.Equal(t, "file:///home/u/b.fsl", pathToURI("/home/u/b.fsl", "linux"))
+
+	_, ok := uriToPath("untitled:x", "windows")
+	assert.False(t, ok)
 }
 
 func TestDocument_PositionOutsideLineIsClamped(t *testing.T) {
