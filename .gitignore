@@ -1,24 +1,18 @@
-# Binaries
 /bin/
 /fsl
 
-# Build artifacts
 dist/
 
-# Local automation state
 .omc/
 
-# IDE
 .idea/
 .vscode/
 *.swp
 *.swo
 
-# OS
 .DS_Store
 Thumbs.db
 
-# Test
 coverage.out
 *.test
 *.out
