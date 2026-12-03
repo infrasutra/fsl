@@ -113,6 +113,19 @@ func TestGenerateEnumLiteral(t *testing.T) {
 	}
 }
 
+func TestGenerateSharedEnumOnce(t *testing.T) {
+	page := func(name string) *parser.CompiledSchema {
+		return &parser.CompiledSchema{Name: name, ApiID: strings.ToLower(name), Enums: []parser.CompiledEnum{{Name: "Status", Values: []string{"draft", "published"}}}}
+	}
+	generated, err := New().Generate([]*parser.CompiledSchema{page("Post"), page("Page"), page("Note")}, sdk.GeneratorConfig{})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	if n := strings.Count(generated.Files["models.py"], "Status = Literal["); n != 1 {
+		t.Fatalf("expected one Status declaration, got %d", n)
+	}
+}
+
 func TestGenerateCMSClientMethods(t *testing.T) {
 	gen := New()
 	generated, err := gen.Generate([]*parser.CompiledSchema{sampleSchema()}, sdk.GeneratorConfig{
