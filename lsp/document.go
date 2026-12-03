@@ -83,8 +83,14 @@ func (d *Document) GetLine(line int) string {
 	return d.Lines[line]
 }
 
+func (d *Document) clampPosition(pos Position) Position {
+	pos.Character = min(max(pos.Character, 0), len(d.GetLine(pos.Line)))
+	return pos
+}
+
 // GetWordAt returns the word at the given position
 func (d *Document) GetWordAt(pos Position) string {
+	pos = d.clampPosition(pos)
 	line := d.GetLine(pos.Line)
 	if line == "" {
 		return ""
@@ -113,6 +119,7 @@ func (d *Document) GetWordAt(pos Position) string {
 
 // GetWordRange returns the range of the word at the given position
 func (d *Document) GetWordRange(pos Position) Range {
+	pos = d.clampPosition(pos)
 	line := d.GetLine(pos.Line)
 	if line == "" {
 		return Range{Start: pos, End: pos}

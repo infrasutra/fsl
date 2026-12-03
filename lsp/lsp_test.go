@@ -1,7 +1,12 @@
 package lsp
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -615,4 +620,88 @@ func TestSchemaDirectoryDocuments(t *testing.T) {
 	docs := schemaDirectoryDocuments(landing, []*Document{landing, elsewhere})
 	assert.Len(t, docs, 2)
 	assert.Empty(t, GetDiagnostics(landing, docs))
+}
+
+func TestDocument_PositionOutsideLineIsClamped(t *testing.T) {
+	doc := newDoc("type Post {\r  title: String\n}\n")
+	tests := []struct {
+		name      string
+		pos       Position
+		word      string
+		wordRange Range
+	}{
+		{"past end after lone CR", Position{Line: 1, Character: 10}, "", Range{Start: Position{Line: 1, Character: 1}, End: Position{Line: 1, Character: 1}}},
+		{"far past end", Position{Line: 0, Character: 1000}, "String", Range{Start: Position{Line: 0, Character: 21}, End: Position{Line: 0, Character: 27}}},
+		{"negative", Position{Line: 0, Character: -5}, "type", Range{Start: Position{Line: 0, Character: 0}, End: Position{Line: 0, Character: 4}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Equal(t, tt.word, doc.GetWordAt(tt.pos))
+			assert.Equal(t, tt.wordRange, doc.GetWordRange(tt.pos))
+			assert.NotPanics(t, func() { GetCompletions(doc, tt.pos) })
+			assert.NotPanics(t, func() { GetHover(doc, tt.pos) })
+		})
+	}
+}
+
+func frameMessages(t *testing.T, msgs ...any) *bytes.Buffer {
+	t.Helper()
+	var buf bytes.Buffer
+	for _, msg := range msgs {
+		body, err := json.Marshal(msg)
+		require.NoError(t, err)
+		fmt.Fprintf(&buf, "Content-Length: %d\r\n\r\n%s", len(body), body)
+	}
+	return &buf
+}
+
+func readMessages(t *testing.T, out *bytes.Buffer) []*JSONRPCMessage {
+	t.Helper()
+	reader := NewServer(out, io.Discard)
+	var msgs []*JSONRPCMessage
+	for {
+		msg, err := reader.readMessage()
+		if errors.Is(err, io.EOF) {
+			return msgs
+		}
+		require.NoError(t, err)
+		msgs = append(msgs, msg)
+	}
+}
+
+func TestServer_HoverPastLineEndAnswers(t *testing.T) {
+	in := frameMessages(t,
+		map[string]any{"jsonrpc": "2.0", "method": "textDocument/didOpen", "params": map[string]any{"textDocument": map[string]any{"uri": "untitled:x", "languageId": "fsl", "version": 1, "text": "type Post {\r  title: String\n}\n"}}},
+		map[string]any{"jsonrpc": "2.0", "id": 2, "method": "textDocument/hover", "params": map[string]any{"textDocument": map[string]any{"uri": "untitled:x"}, "position": map[string]any{"line": 1, "character": 10}}},
+	)
+	var out bytes.Buffer
+	require.NoError(t, NewServer(in, &out).Run(context.Background()))
+
+	msgs := readMessages(t, &out)
+	require.NotEmpty(t, msgs)
+	last := msgs[len(msgs)-1]
+	require.NotNil(t, last.ID)
+	assert.JSONEq(t, "2", string(*last.ID))
+	assert.Nil(t, last.Error)
+}
+
+func TestServer_RecoversFromHandlerPanic(t *testing.T) {
+	var out bytes.Buffer
+	server := NewServer(&bytes.Buffer{}, &out)
+	server.documents = nil
+	id := json.RawMessage("7")
+
+	require.NotPanics(t, func() {
+		server.handleMessage(&JSONRPCMessage{JSONRPC: "2.0", Method: "textDocument/didOpen", Params: json.RawMessage(`{"textDocument":{"uri":"file:///a.fsl","text":""}}`)})
+	})
+	assert.Zero(t, out.Len(), "a panicking notification must not produce a response")
+
+	require.NotPanics(t, func() {
+		server.handleMessage(&JSONRPCMessage{JSONRPC: "2.0", ID: &id, Method: "textDocument/hover", Params: json.RawMessage(`{"textDocument":{"uri":"file:///a.fsl"},"position":{"line":0,"character":0}}`)})
+	})
+	msgs := readMessages(t, &out)
+	require.Len(t, msgs, 1)
+	assert.JSONEq(t, "7", string(*msgs[0].ID))
+	require.NotNil(t, msgs[0].Error)
+	assert.Equal(t, -32603, msgs[0].Error.Code)
 }
